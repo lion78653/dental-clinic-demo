@@ -448,7 +448,7 @@ export const Home = () => {
                     <p className="font-bold text-[#1F2937]">{review.author_name}</p>
                     <p className="text-[#6B7280]">{review.date}</p>
                   </div>
-                  <span className="text-[10px] text-[#6B7280] font-medium">Google</span>
+                  {/*<span className="text-[10px] text-[#6B7280] font-medium">Google</span>*/}
                 </div>
               </div>
             ))}
