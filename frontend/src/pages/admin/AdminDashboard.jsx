@@ -1,0 +1,1885 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import axios from 'axios';
+import { useAuth } from '../../context/AuthContext';
+import { useClinic } from '../../context/ClinicContext';
+import { 
+  Calendar, Clock, CheckCircle2, XCircle, AlertCircle, RefreshCw, 
+  Search, Filter, LogOut, Settings, LayoutDashboard, Image as ImageIcon,
+  MessageSquare, User, Phone, Mail, Edit3, Trash2, Plus, Save, ChevronRight,
+  MessageCircle
+} from 'lucide-react';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
+const API = `${BACKEND_URL}/api`;
+
+// Strips any formatting/country code and returns just the last 10 digits, for pre-filling phone/WhatsApp inputs
+const extractTenDigits = (value) => String(value || '').replace(/\D/g, '').slice(-10);
+
+export const AdminDashboard = () => {
+  const { user, logout, loading: authLoading } = useAuth();
+  const { refreshClinicData, clinicInfo } = useClinic();
+  const navigate = useNavigate();
+
+  // Active Tab: overview, appointments, schedule, content, treatments, gallery, testimonials, enquiries
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // Overview Stats
+  const [stats, setStats] = useState(null);
+
+  // Appointments
+  const [appointments, setAppointments] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [dateFilter, setDateFilter] = useState('');
+  const [searchFilter, setSearchFilter] = useState('');
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [adminNotes, setAdminNotes] = useState('');
+
+  // Schedule Settings
+  const [scheduleData, setScheduleData] = useState(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
+  // Content Settings
+  const [contentData, setContentData] = useState(null);
+  const [savingContent, setSavingContent] = useState(false);
+
+  // Treatments
+  const [treatmentsList, setTreatmentsList] = useState([]);
+  const [editingTreatment, setEditingTreatment] = useState(null);
+  const [phoneDigits, setPhoneDigits] = useState('');
+  const [whatsappDigits, setWhatsappDigits] = useState('');
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [newTreatment, setNewTreatment] = useState({
+    name: '',
+    slug: '',
+    category: 'General Dentistry',
+    short_description: '',
+    full_description: '',
+    image_url: '',
+    duration: '30 mins',
+    is_featured: true,
+    highlights: [''],
+    faqs: [{ q: '', a: '' }]
+  });
+  const [treatmentFile, setTreatmentFile] = useState(null);
+  const [savingTreatment, setSavingTreatment] = useState(false);
+  const treatmentFormRef = useRef(null);
+  const testimonialFormRef = useRef(null);
+
+  // Gallery
+  const [galleryList, setGalleryList] = useState([]);
+  const [newGalleryItem, setNewGalleryItem] = useState({ title: '', category: 'Clinic Interior', image_url: '', description: '' });
+
+  // Testimonials
+  const [testimonialsList, setTestimonialsList] = useState([]);
+  const [newTestimonial, setNewTestimonial] = useState({ author_name: '', rating: 5, review_text: '', treatment_tag: 'General Care' });
+  const [editingTestimonialId, setEditingTestimonialId] = useState(null);
+
+  // Enquiries
+  const [enquiries, setEnquiries] = useState([]);
+
+  // Notifications
+  const [actionSuccess, setActionSuccess] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  const showSuccess = (msg) => {
+    setActionSuccess(msg);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => setActionSuccess(''), 3000);
+  };
+
+  const showError = (msg) => {
+    setActionError(msg);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => setActionError(''), 4000);
+  };
+
+  // Auth Guard
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate('/admin/login');
+    }
+  }, [user, authLoading, navigate]);
+
+  // Load Initial Data
+  const loadDashboardData = async () => {
+    try {
+      const [statsRes, appRes, schedRes, contRes, treatRes, galRes, testRes, enqRes] = await Promise.all([
+        axios.get(`${API}/admin/dashboard-stats`),
+        axios.get(`${API}/admin/appointments`),
+        axios.get(`${API}/admin/schedule`),
+        axios.get(`${API}/admin/content`),
+        axios.get(`${API}/treatments`),
+        axios.get(`${API}/gallery`),
+        axios.get(`${API}/testimonials`),
+        axios.get(`${API}/admin/enquiries`)
+      ]);
+      if (statsRes.data) setStats(statsRes.data);
+      if (appRes.data) setAppointments(appRes.data);
+      if (schedRes.data) setScheduleData(schedRes.data);
+      if (contRes.data) {
+        setContentData(contRes.data);
+        setPhoneDigits(extractTenDigits(contRes.data.phone));
+        setWhatsappDigits(extractTenDigits(contRes.data.whatsapp));
+      }
+      if (treatRes.data) setTreatmentsList(treatRes.data);
+      if (galRes.data) setGalleryList(galRes.data);
+      if (testRes.data) setTestimonialsList(testRes.data);
+      if (enqRes.data) setEnquiries(enqRes.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      loadDashboardData();
+    }
+  }, [user]);
+
+  // Handle Appointment Status Change
+  const updateStatus = async (appId, newStatus) => {
+    try {
+      await axios.patch(`${API}/admin/appointments/${appId}/status`, {
+        status: newStatus,
+        admin_notes: adminNotes || undefined
+      });
+      showSuccess(`Appointment updated to ${newStatus}`);
+      loadDashboardData();
+      if (selectedAppointment && selectedAppointment.id === appId) {
+        setSelectedAppointment(null);
+      }
+    } catch (err) {
+      showError(err.response?.data?.detail || 'Failed to update status');
+    }
+  };
+
+  // Handle Reschedule
+  const handleReschedule = async (appId) => {
+    if (!rescheduleDate || !rescheduleTime) {
+      showError('Please pick both a new date and time');
+      return;
+    }
+    try {
+      await axios.patch(`${API}/admin/appointments/${appId}/status`, {
+        status: 'RESCHEDULED',
+        appointment_date: rescheduleDate,
+        appointment_time: rescheduleTime,
+        admin_notes: adminNotes || undefined
+      });
+      showSuccess(`Appointment rescheduled to ${rescheduleDate} at ${rescheduleTime}`);
+      setSelectedAppointment(null);
+      loadDashboardData();
+    } catch (err) {
+      showError(err.response?.data?.detail || 'Failed to reschedule');
+    }
+  };
+
+  // Delete Appointment
+  const handleDeleteAppointment = async (appId) => {
+    if (!window.confirm('Are you sure you want to delete this appointment request?')) return;
+    try {
+      await axios.delete(`${API}/admin/appointments/${appId}`);
+      showSuccess('Appointment removed');
+      loadDashboardData();
+    } catch (err) {
+      showError('Failed to delete');
+    }
+  };
+
+  // Save Schedule Settings
+  const handleSaveSchedule = async (e) => {
+    e.preventDefault();
+    setSavingSchedule(true);
+    try {
+      await axios.put(`${API}/admin/schedule`, scheduleData);
+      showSuccess('Schedule configuration saved! Public booking slots updated.');
+      refreshClinicData();
+    } catch (err) {
+      showError('Failed to update schedule');
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  // Save Content Settings
+  const handleSaveContent = async (e) => {
+    e.preventDefault();
+    setSavingContent(true);
+    try {
+      const payload = {
+        ...contentData,
+        phone: `+91 ${phoneDigits}`,
+        whatsapp: `91${whatsappDigits}`
+      };
+      await axios.put(`${API}/admin/content`, payload);
+      setContentData(payload);
+      showSuccess('Clinic content updated successfully!');
+      refreshClinicData();
+    } catch (err) {
+      showError('Failed to update clinic content');
+    } finally {
+      setSavingContent(false);
+    }
+  };
+
+  // --- Treatments CMS ---
+  const slugify = (text) =>
+    text.toString().toLowerCase().trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+
+  const TREATMENT_CATEGORIES = [
+    'Preventive & Diagnostic',
+    'Restorative & General Dentistry',
+    'Cosmetic & Smile Enhancement',
+    'Orthodontics & Aligners',
+    'Advanced & Surgical Care',
+    'Paediatric (Kids) Dentistry'
+  ];
+
+  const formatDurationLabel = (mins) => {
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    if (hrs === 0) return `${mins} mins`;
+    if (rem === 0) return hrs === 1 ? '1 hour' : `${hrs} hours`;
+    return `${hrs} hr ${rem} mins`;
+  };
+  const DURATION_OPTIONS = Array.from({ length: 12 }, (_, i) => (i + 1) * 15) // 15 to 180
+    .map((mins) => formatDurationLabel(mins));
+  const SLOT_DURATION_OPTIONS = Array.from({ length: 12 }, (_, i) => (i + 1) * 15) // 15 to 180
+    .map((mins) => ({ minutes: mins, label: formatDurationLabel(mins) }));
+
+  // 15-minute-step clock options across the full day, formatted exactly as the backend expects (e.g. "10:00 AM")
+  const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => {
+    const totalMinutes = i * 15;
+    const hour24 = Math.floor(totalMinutes / 60);
+    const minute = totalMinutes % 60;
+    const period = hour24 >= 12 ? 'PM' : 'AM';
+    let hour12 = hour24 % 12;
+    if (hour12 === 0) hour12 = 12;
+    return `${String(hour12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${period}`;
+  });
+
+  const handleTreatmentNameChange = (value) => {
+    setNewTreatment((prev) => ({
+      ...prev,
+      name: value,
+      slug: slugManuallyEdited ? prev.slug : slugify(value)
+    }));
+  };
+
+  const handleHighlightChange = (idx, value) => {
+    setNewTreatment((prev) => {
+      const updated = [...prev.highlights];
+      updated[idx] = value;
+      return { ...prev, highlights: updated };
+    });
+  };
+  const addHighlightRow = () => {
+    setNewTreatment((prev) => ({ ...prev, highlights: [...prev.highlights, ''] }));
+  };
+  const removeHighlightRow = (idx) => {
+    setNewTreatment((prev) => ({ ...prev, highlights: prev.highlights.filter((_, i) => i !== idx) }));
+  };
+
+  const handleFaqChange = (idx, field, value) => {
+    setNewTreatment((prev) => {
+      const updated = [...prev.faqs];
+      updated[idx] = { ...updated[idx], [field]: value };
+      return { ...prev, faqs: updated };
+    });
+  };
+  const addFaqRow = () => {
+  setNewTreatment((prev) => ({ ...prev, faqs: [...prev.faqs, { q: '', a: '' }] }));
+  };
+  const removeFaqRow = (idx) => {
+    setNewTreatment((prev) => ({ ...prev, faqs: prev.faqs.filter((_, i) => i !== idx) }));
+  };
+
+  const resetTreatmentForm = () => {
+    setNewTreatment({
+      name: '', slug: '', category: 'General Dentistry', short_description: '',
+      full_description: '', image_url: '', duration: '30 mins', is_featured: true,
+      highlights: [''], faqs: [{ q: '', a: '' }]
+    });
+    setTreatmentFile(null);
+    setSlugManuallyEdited(false);
+  };
+
+  const handleSaveTreatment = async (e) => {
+    e.preventDefault();
+    if (!editingTreatment && !treatmentFile) {
+      showError('Please choose a treatment photo to upload');
+      return;
+    }
+    setSavingTreatment(true);
+    try {
+      let imageUrl = newTreatment.image_url;
+
+      if (treatmentFile) {
+        const formData = new FormData();
+        formData.append('file', treatmentFile);
+        const uploadRes = await axios.post(`${API}/admin/upload`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        imageUrl = uploadRes.data.url;
+      }
+
+      const payload = {
+        ...newTreatment,
+        image_url: imageUrl,
+        highlights: newTreatment.highlights.map((h) => h.trim()).filter(Boolean),
+        faqs: newTreatment.faqs
+          .map((f) => ({ q: f.q.trim(), a: f.a.trim() }))
+          .filter((f) => f.q && f.a)
+      };
+
+      if (editingTreatment) {
+        await axios.put(`${API}/admin/treatments/${editingTreatment}`, payload);
+        showSuccess('Treatment updated');
+      } else {
+        await axios.post(`${API}/admin/treatments`, payload);
+        showSuccess('Treatment added');
+      }
+
+      resetTreatmentForm();
+      setEditingTreatment(null);
+      loadDashboardData();
+    } catch (err) {
+      showError(err.response?.data?.detail || 'Failed to save treatment');
+    } finally {
+      setSavingTreatment(false);
+    }
+  };
+
+  const handleEditTreatmentClick = (t) => {
+    setEditingTreatment(t.id);
+    setNewTreatment({
+      name: t.name,
+      slug: t.slug,
+      category: t.category,
+      short_description: t.short_description,
+      full_description: t.full_description,
+      image_url: t.image_url,
+      duration: t.duration || '30 mins',
+      is_featured: t.is_featured !== undefined ? t.is_featured : true,
+      highlights: t.highlights && t.highlights.length ? t.highlights : [''],
+      faqs: t.faqs && t.faqs.length ? t.faqs : [{ q: '', a: '' }]
+    });
+    setTreatmentFile(null);
+    setSlugManuallyEdited(true);
+    setTimeout(() => {
+      treatmentFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  };
+
+  const handleCancelEditTreatment = () => {
+    setEditingTreatment(null);
+    resetTreatmentForm();
+  };
+
+  const handleDeleteTreatment = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this treatment? It will disappear from the public site.')) return;
+    try {
+      await axios.delete(`${API}/admin/treatments/${id}`);
+      showSuccess('Treatment deleted');
+      loadDashboardData();
+    } catch (err) {
+      showError('Failed to delete treatment');
+    }
+  };
+
+  // Upload gallery photo file, then save/update the gallery item with the returned URL
+  const [galleryFile, setGalleryFile] = useState(null);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [editingGalleryId, setEditingGalleryId] = useState(null);
+  const galleryFormRef = useRef(null);
+
+  const handleAddGallery = async (e) => {
+    e.preventDefault();
+    if (!editingGalleryId && !galleryFile) {
+      showError('Please choose a photo to upload');
+      return;
+    }
+    setUploadingGallery(true);
+    try {
+      let imageUrl = newGalleryItem.image_url;
+
+      if (galleryFile) {
+        const formData = new FormData();
+        formData.append('file', galleryFile);
+        const uploadRes = await axios.post(`${API}/admin/upload`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        imageUrl = uploadRes.data.url;
+      }
+
+      if (editingGalleryId) {
+        await axios.put(`${API}/admin/gallery/${editingGalleryId}`, { ...newGalleryItem, image_url: imageUrl });
+        showSuccess('Photo updated');
+      } else {
+        await axios.post(`${API}/admin/gallery`, { ...newGalleryItem, image_url: imageUrl });
+        showSuccess('Photo added to gallery');
+      }
+
+      setNewGalleryItem({ title: '', category: 'Clinic Interior', image_url: '', description: '' });
+      setGalleryFile(null);
+      setEditingGalleryId(null);
+      loadDashboardData();
+    } catch (err) {
+      showError(err.response?.data?.detail || 'Failed to save gallery photo');
+    } finally {
+      setUploadingGallery(false);
+    }
+  };
+
+  // Start Editing a Gallery Photo
+  const handleEditGalleryClick = (item) => {
+    setEditingGalleryId(item.id);
+    setNewGalleryItem({
+      title: item.title,
+      category: item.category,
+      image_url: item.image_url,
+      description: item.description || ''
+    });
+    setGalleryFile(null);
+    setTimeout(() => {
+      galleryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  };
+
+  // Cancel Editing a Gallery Photo
+  const handleCancelEditGallery = () => {
+    setEditingGalleryId(null);
+    setNewGalleryItem({ title: '', category: 'Clinic Interior', image_url: '', description: '' });
+    setGalleryFile(null);
+  };
+
+  // Delete Gallery Item
+  const handleDeleteGallery = async (id) => {
+    try {
+      await axios.delete(`${API}/admin/gallery/${id}`);
+      showSuccess('Photo deleted');
+      loadDashboardData();
+    } catch (err) {
+      showError('Failed to delete photo');
+    }
+  };
+
+  // Add Testimonial
+    // Add or Update Testimonial
+  const handleAddTestimonial = async (e) => {
+    e.preventDefault();
+    if (!newTestimonial.author_name.trim() || !newTestimonial.review_text.trim()) return;
+    try {
+      if (editingTestimonialId) {
+        await axios.put(`${API}/admin/testimonials/${editingTestimonialId}`, newTestimonial);
+        showSuccess('Review updated');
+      } else {
+        await axios.post(`${API}/admin/testimonials`, newTestimonial);
+        showSuccess('Review added');
+      }
+      setNewTestimonial({ author_name: '', rating: 5, review_text: '', treatment_tag: 'General Care' });
+      setEditingTestimonialId(null);
+      loadDashboardData();
+      refreshClinicData();
+    } catch (err) {
+      showError(editingTestimonialId ? 'Failed to update review' : 'Failed to add review');
+    }
+  };
+
+  // Start Editing a Testimonial
+  const handleEditTestimonialClick = (t) => {
+    setEditingTestimonialId(t.id);
+    setNewTestimonial({
+      author_name: t.author_name,
+      rating: t.rating,
+      review_text: t.review_text,
+      treatment_tag: t.treatment_tag
+    });
+    setTimeout(() => {
+      testimonialFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  };
+
+  // Cancel Editing
+  const handleCancelEditTestimonial = () => {
+    setEditingTestimonialId(null);
+    setNewTestimonial({ author_name: '', rating: 5, review_text: '', treatment_tag: 'General Care' });
+  };
+
+
+    // Delete Testimonial
+  const handleDeleteTestimonial = async (id) => {
+    try {
+      await axios.delete(`${API}/admin/testimonials/${id}`);
+      showSuccess('Review removed');
+      loadDashboardData();
+      refreshClinicData();
+    } catch (err) {
+      showError('Failed to remove review');
+    }
+  };
+
+
+    // Mark Enquiry as Contacted
+  const handleMarkEnquiryContacted = async (id) => {
+    try {
+      await axios.patch(`${API}/admin/enquiries/${id}/status`, { status: 'CONTACTED' });
+      showSuccess('Enquiry marked as contacted');
+      loadDashboardData();
+    } catch (err) {
+      showError('Failed to update enquiry');
+    }
+  };
+
+  // Delete Enquiry
+  const handleDeleteEnquiry = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this enquiry?')) return;
+    try {
+      await axios.delete(`${API}/admin/enquiries/${id}`);
+      showSuccess('Enquiry deleted');
+      loadDashboardData();
+    } catch (err) {
+      showError('Failed to delete enquiry');
+    }
+  };
+
+
+
+  // WhatsApp helpers — click-to-chat with pre-filled patient notification
+  const clinicName = clinicInfo?.name || 'Your Dental Clinic';
+  const clinicPhoneDisplay = clinicInfo?.phone || '+00 00000 00000';
+
+  const sanitizePhone = (phone) => {
+    if (!phone) return '';
+    let digits = String(phone).replace(/\D/g, '');
+    // If Indian local (10 digits or starts with 0), prefix 91
+    if (digits.length === 10) digits = '91' + digits;
+    else if (digits.startsWith('0') && digits.length === 11) digits = '91' + digits.slice(1);
+    return digits;
+  };
+
+  const buildWhatsAppUrl = (patientPhone, message) => {
+    const num = sanitizePhone(patientPhone);
+    return `https://wa.me/${num}?text=${encodeURIComponent(message)}`;
+  };
+
+  const waMessageForStatus = (app, kind) => {
+    const name = app.patient_name;
+    const ref = app.reference_id;
+    const treatment = app.treatment;
+    const date = app.appointment_date;
+    const time = app.appointment_time;
+    switch (kind) {
+      case 'RECEIVED':
+        return `Hello ${name}, this is ${clinicName}. We've received your appointment request for ${treatment} on ${date} at ${time}. Reference: ${ref}. Our team will confirm your slot shortly. Thank you.`;
+      case 'CONFIRMED':
+        return `Hello ${name}, your appointment at ${clinicName} for ${treatment} on ${date} at ${time} is CONFIRMED. Reference: ${ref}. Please arrive 10 minutes early. See you soon!`;
+      case 'RESCHEDULED':
+        return `Hello ${name}, your appointment at ${clinicName} (Ref: ${ref}) for ${treatment} has been RESCHEDULED to ${date} at ${time}. Reply to confirm. Thank you.`;
+      case 'CANCELLED':
+        return `Hello ${name}, we're sorry to inform you that your appointment at ${clinicName} for ${treatment} on ${date} at ${time} (Ref: ${ref}) has been cancelled. Please call ${clinicPhoneDisplay} to reschedule.`;
+      default:
+        return `Hello ${name}, this is a message from ${clinicName} regarding your appointment (Ref: ${ref}).`;
+    }
+  };
+
+  const openWhatsAppForAppointment = (app, kind) => {
+    const url = buildWhatsAppUrl(app.phone, waMessageForStatus(app, kind));
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  // Filtered Appointments
+  const filteredAppointments = appointments.filter((app) => {
+    const matchStatus = statusFilter === 'ALL' || app.status === statusFilter;
+    const matchDate = !dateFilter || app.appointment_date === dateFilter;
+    const matchSearch = !searchFilter || 
+      app.patient_name.toLowerCase().includes(searchFilter.toLowerCase()) ||
+      app.phone.includes(searchFilter) ||
+      app.reference_id.toLowerCase().includes(searchFilter.toLowerCase()) ||
+      app.treatment.toLowerCase().includes(searchFilter.toLowerCase());
+    return matchStatus && matchDate && matchSearch;
+  });
+
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-[#4A6B5D] border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F5F3ED] text-[#1F2937]" data-testid="admin-dashboard-container">
+      
+      {/* Top Admin Header Bar */}
+      <header className="bg-white border-b border-[#E8E4DA] sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#4A6B5D] text-white flex items-center justify-center font-serif text-lg font-bold">
+            TR
+          </div>
+          <div>
+            <h1 className="font-serif text-lg font-bold text-[#1F2937]">Clinic Administration</h1>
+            <p className="text-[11px] text-[#6B7280]">{clinicInfo?.name || 'Your Dental Clinic'}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <Link
+            to="/"
+            target="_blank"
+            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#4A6B5D] bg-[#E8EFEA] hover:bg-[#D7E6DD] px-3 py-1.5 rounded-lg transition-all"
+          >
+            <span>Live Public Site</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+
+          <button
+            onClick={logout}
+            data-testid="admin-logout-btn"
+            className="flex items-center gap-1.5 text-xs font-bold text-[#991B1B] hover:bg-[#FEE2E2] px-3 py-1.5 rounded-lg transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Logout</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Admin Workspace */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        
+        {/* Toast notifications */}
+        {actionSuccess && (
+          <div className="p-3.5 rounded-xl bg-[#D1FAE5] border border-[#A7F3D0] text-[#065F46] text-xs font-bold flex items-center gap-2" data-testid="admin-success-toast">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{actionSuccess}</span>
+          </div>
+        )}
+
+        {actionError && (
+          <div className="p-3.5 rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-xs font-bold flex items-center gap-2" data-testid="admin-error-toast">
+            <AlertCircle className="w-4 h-4" />
+            <span>{actionError}</span>
+          </div>
+        )}
+
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none" data-testid="admin-tab-nav">
+          {[
+            { id: 'overview', label: 'Overview & Stats', icon: LayoutDashboard },
+            { id: 'appointments', label: `Appointments (${appointments.filter(a => a.status === 'PENDING').length} Pending)`, icon: Calendar },
+            { id: 'schedule', label: 'Schedule & Slots', icon: Clock },
+            { id: 'content', label: 'Clinic Information', icon: Edit3 },
+            { id: 'treatments', label: 'Treatments CMS', icon: Settings },
+            { id: 'gallery', label: 'Gallery Photos', icon: ImageIcon },
+            { id: 'testimonials', label: 'Testimonials', icon: MessageSquare },
+            { id: 'enquiries', label: `Enquiries (${enquiries.filter(e => e.status === 'NEW').length})`, icon: Mail },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                data-testid={`admin-tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                  activeTab === tab.id
+                    ? 'bg-[#4A6B5D] text-white shadow-sm'
+                    : 'bg-white border border-[#E8E4DA] text-[#4B5563] hover:bg-[#EFECE4]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: OVERVIEW & STATS */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6" data-testid="admin-overview-tab">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-5 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-1">
+                <span className="text-xs text-[#6B7280]">Pending Requests</span>
+                <p className="font-serif text-3xl font-bold text-[#D97706]" data-testid="stat-pending">
+                  {stats?.pending_count || 0}
+                </p>
+                <span className="text-[11px] text-[#92400E] font-medium">Awaiting Confirmation</span>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-1">
+                <span className="text-xs text-[#6B7280]">Confirmed Visits</span>
+                <p className="font-serif text-3xl font-bold text-[#059669]" data-testid="stat-confirmed">
+                  {stats?.confirmed_count || 0}
+                </p>
+                <span className="text-[11px] text-[#065F46] font-medium">Scheduled</span>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-1">
+                <span className="text-xs text-[#6B7280]">Total Appointments</span>
+                <p className="font-serif text-3xl font-bold text-[#1F2937]" data-testid="stat-total">
+                  {stats?.total_appointments || 0}
+                </p>
+                <span className="text-[11px] text-[#6B7280] font-medium">All Time</span>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-1">
+                <span className="text-xs text-[#6B7280]">New Enquiries</span>
+                <p className="font-serif text-3xl font-bold text-[#2563EB]" data-testid="stat-enquiries">
+                  {stats?.new_enquiries || 0}
+                </p>
+                <span className="text-[11px] text-[#1E40AF] font-medium">Contact Form Submissions</span>
+              </div>
+            </div>
+
+            {/* Quick Action Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              <div className="p-6 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-lg font-bold text-[#1F2937]">Recent Appointment Requests</h3>
+                  <button
+                    onClick={() => setActiveTab('appointments')}
+                    className="text-xs font-bold text-[#4A6B5D] hover:underline"
+                  >
+                    View All →
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {appointments.slice(0, 4).map((app) => (
+                    <div key={app.id} className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E8E4DA] flex items-center justify-between text-xs">
+                      <div>
+                        <p className="font-bold text-[#1F2937]">{app.patient_name} ({app.treatment})</p>
+                        <p className="text-[#6B7280]">{app.appointment_date} at {app.appointment_time} • {app.phone}</p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
+                        app.status === 'CONFIRMED' ? 'bg-[#D1FAE5] text-[#065F46]' :
+                        app.status === 'CANCELLED' ? 'bg-[#FEE2E2] text-[#991B1B]' :
+                        'bg-[#FEF3C7] text-[#92400E]'
+                      }`}>
+                        {app.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-6 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-lg font-bold text-[#1F2937]">Clinic Info Summary</h3>
+                  <button
+                    onClick={() => setActiveTab('content')}
+                    className="text-xs font-bold text-[#4A6B5D] hover:underline"
+                  >
+                    Edit Info →
+                  </button>
+                </div>
+                <div className="space-y-2 text-xs text-[#4B5563]">
+                  <p><strong className="text-[#1F2937]">Clinic:</strong> {clinicInfo?.name || 'Your Dental Clinic'}</p>
+                  <p><strong className="text-[#1F2937]">Address:</strong> {clinicInfo?.address || '[Clinic Address]'}</p>
+                  <p><strong className="text-[#1F2937]">Phone:</strong> {clinicInfo?.phone || '+00 00000 00000'}</p>
+                  <p><strong className="text-[#1F2937]">Hours:</strong> Monday – Saturday (10:00 AM – 08:00 PM)</p>
+                  <p><strong className="text-[#1F2937]">Google Rating:</strong> {clinicInfo?.rating || 5.0} ★ ({clinicInfo?.review_count ?? 24} Reviews)</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: APPOINTMENTS MANAGER */}
+        {activeTab === 'appointments' && (
+          <div className="space-y-6" data-testid="admin-appointments-tab">
+            
+            {/* Search and Filters Bar */}
+            <div className="p-4 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+              
+              <div className="flex flex-wrap items-center gap-2">
+                {['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'RESCHEDULED'].map((st) => (
+                  <button
+                    key={st}
+                    data-testid={`filter-status-${st.toLowerCase()}`}
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      statusFilter === st
+                        ? 'bg-[#4A6B5D] text-white shadow-sm'
+                        : 'bg-[#FAF8F4] text-[#4B5563] hover:bg-[#EFECE4]'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="date"
+                  data-testid="admin-date-filter"
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value)}
+                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2 rounded-xl text-xs font-semibold text-[#1F2937] outline-none"
+                />
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    data-testid="admin-appointment-search"
+                    placeholder="Search name, phone, ref..."
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] pl-8 pr-3 py-2 rounded-xl text-xs outline-none focus:ring-2 focus:ring-[#4A6B5D]"
+                  />
+                </div>
+              </div>
+
+            </div>
+
+            {/* Appointments List Table / Cards */}
+            <div className="bg-white rounded-2xl border border-[#E8E4DA] shadow-sm overflow-hidden" data-testid="admin-appointments-table">
+              {filteredAppointments.length === 0 ? (
+                <div className="p-12 text-center text-xs text-[#6B7280]">
+                  No appointments found matching current filters.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E8E4DA]">
+                  {filteredAppointments.map((app) => (
+                    <div
+                      key={app.id}
+                      data-testid={`admin-appointment-row-${app.reference_id}`}
+                      className="p-5 hover:bg-[#FAF8F4] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1.5 flex-1">
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono font-bold text-xs bg-[#E8EFEA] text-[#2F5243] px-2.5 py-0.5 rounded-md">
+                            {app.reference_id}
+                          </span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            app.status === 'CONFIRMED' ? 'bg-[#D1FAE5] text-[#065F46]' :
+                            app.status === 'COMPLETED' ? 'bg-[#E0E7FF] text-[#3730A3]' :
+                            app.status === 'CANCELLED' ? 'bg-[#FEE2E2] text-[#991B1B]' :
+                            app.status === 'RESCHEDULED' ? 'bg-[#FEF3C7] text-[#92400E]' :
+                            'bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#F59E0B]'
+                          }`}>
+                            {app.status}
+                          </span>
+                          <span className="text-[11px] text-[#6B7280] font-medium uppercase">
+                            ({app.patient_type} patient)
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
+                          <p><strong className="text-[#1F2937]">Patient:</strong> {app.patient_name}</p>
+                          <p><strong className="text-[#1F2937]">Phone:</strong> <a href={`tel:${app.phone}`} className="text-[#4A6B5D] underline">{app.phone}</a></p>
+                          <p><strong className="text-[#1F2937]">Treatment:</strong> {app.treatment}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4 text-xs text-[#4B5563]">
+                          <span className="flex items-center gap-1 font-semibold text-[#1F2937]">
+                            <Calendar className="w-3.5 h-3.5 text-[#4A6B5D]" />
+                            {app.appointment_date} at {app.appointment_time}
+                          </span>
+                          {app.notes && (
+                            <span className="italic text-[#6B7280]">
+                              Notes: "{app.notes}"
+                            </span>
+                          )}
+                          {app.admin_notes && (
+                            <span className="text-[#2F5243] font-semibold bg-[#E8EFEA] px-2 py-0.5 rounded">
+                              Admin: {app.admin_notes}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
+                        {app.status === 'PENDING' && (
+                          <>
+                            <button
+                              data-testid={`confirm-btn-${app.reference_id}`}
+                              onClick={() => updateStatus(app.id, 'CONFIRMED')}
+                              className="bg-[#059669] hover:bg-[#047857] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm"
+                            >
+                              Confirm Visit
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`wa-received-${app.reference_id}`}
+                              onClick={() => openWhatsAppForAppointment(app, 'RECEIVED')}
+                              title="Send WhatsApp: request received acknowledgment"
+                              className="inline-flex items-center gap-1 bg-[#25D366]/10 hover:bg-[#25D366]/25 text-[#128C7E] border border-[#25D366]/50 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>WA: Received</span>
+                            </button>
+                          </>
+                        )}
+
+                        {app.status === 'CONFIRMED' && (
+                          <>
+                            <button
+                              data-testid={`complete-btn-${app.reference_id}`}
+                              onClick={() => updateStatus(app.id, 'COMPLETED')}
+                              className="bg-[#3B82F6] hover:bg-[#2563EB] text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                            >
+                              Mark Completed
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`wa-confirmed-${app.reference_id}`}
+                              onClick={() => openWhatsAppForAppointment(app, 'CONFIRMED')}
+                              title="Send WhatsApp: appointment confirmation"
+                              className="inline-flex items-center gap-1 bg-[#25D366]/10 hover:bg-[#25D366]/25 text-[#128C7E] border border-[#25D366]/50 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>WA: Confirmed</span>
+                            </button>
+                          </>
+                        )}
+
+                        {app.status === 'RESCHEDULED' && (
+                          <button
+                            type="button"
+                            data-testid={`wa-rescheduled-${app.reference_id}`}
+                            onClick={() => openWhatsAppForAppointment(app, 'RESCHEDULED')}
+                            title="Send WhatsApp: reschedule notice"
+                            className="inline-flex items-center gap-1 bg-[#25D366]/10 hover:bg-[#25D366]/25 text-[#128C7E] border border-[#25D366]/50 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WA: Reschedule</span>
+                          </button>
+                        )}
+
+                        <button
+                          data-testid={`reschedule-modal-btn-${app.reference_id}`}
+                          onClick={() => {
+                            setSelectedAppointment(app);
+                            setRescheduleDate(app.appointment_date);
+                            setRescheduleTime(app.appointment_time);
+                          }}
+                          className="bg-white border border-[#D5CFBF] hover:bg-[#EFECE4] text-[#1F2937] px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                        >
+                          Reschedule / Edit
+                        </button>
+
+                        {app.status !== 'CANCELLED' && (
+                          <>
+                            <button
+                              data-testid={`cancel-btn-${app.reference_id}`}
+                              onClick={() => updateStatus(app.id, 'CANCELLED')}
+                              className="bg-[#FEE2E2] hover:bg-[#FCA5A5] text-[#991B1B] px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+
+                        {app.status === 'CANCELLED' && (
+                          <button
+                            type="button"
+                            data-testid={`wa-cancelled-${app.reference_id}`}
+                            onClick={() => openWhatsAppForAppointment(app, 'CANCELLED')}
+                            title="Send WhatsApp: cancellation notice"
+                            className="inline-flex items-center gap-1 bg-[#25D366]/10 hover:bg-[#25D366]/25 text-[#128C7E] border border-[#25D366]/50 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WA: Cancelled</span>
+                          </button>
+                        )}
+
+                        <button
+                          data-testid={`delete-btn-${app.reference_id}`}
+                          onClick={() => handleDeleteAppointment(app.id)}
+                          className="text-[#9CA3AF] hover:text-[#EF4444] p-1.5 transition-colors"
+                          title="Delete appointment"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Reschedule Modal */}
+            {selectedAppointment && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-[#E8E4DA] shadow-2xl space-y-4">
+                  <h3 className="font-serif text-xl font-bold text-[#1F2937]">
+                    Reschedule Appointment ({selectedAppointment.reference_id})
+                  </h3>
+                  <p className="text-xs text-[#6B7280]">
+                    Patient: <strong>{selectedAppointment.patient_name}</strong> • {selectedAppointment.treatment}
+                  </p>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#374151]">New Date</label>
+                      <input
+                        type="date"
+                        data-testid="modal-reschedule-date"
+                        value={rescheduleDate}
+                        onChange={(e) => setRescheduleDate(e.target.value)}
+                        className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs mt-1 outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#374151]">New Time Slot</label>
+                      <input
+                        type="text"
+                        data-testid="modal-reschedule-time"
+                        placeholder="e.g. 11:30 AM"
+                        value={rescheduleTime}
+                        onChange={(e) => setRescheduleTime(e.target.value)}
+                        className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs mt-1 outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#374151]">Admin Internal Note (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Rescheduled per patient telephone request"
+                        value={adminNotes}
+                        onChange={(e) => setAdminNotes(e.target.value)}
+                        className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs mt-1 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E8E4DA] flex flex-wrap items-center justify-end gap-3">
+                    <button
+                      onClick={() => setSelectedAppointment(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-[#6B7280] hover:bg-[#FAF8F4]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="modal-reschedule-wa-btn"
+                      onClick={() => openWhatsAppForAppointment(
+                        { ...selectedAppointment, appointment_date: rescheduleDate || selectedAppointment.appointment_date, appointment_time: rescheduleTime || selectedAppointment.appointment_time },
+                        'RESCHEDULED'
+                      )}
+                      className="inline-flex items-center gap-1 bg-[#25D366]/10 hover:bg-[#25D366]/25 text-[#128C7E] border border-[#25D366]/50 px-4 py-2 rounded-xl text-xs font-bold"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Send Reschedule via WhatsApp</span>
+                    </button>
+                    <button
+                      data-testid="modal-reschedule-submit-btn"
+                      onClick={() => handleReschedule(selectedAppointment.id)}
+                      className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm"
+                    >
+                      Save Reschedule
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
+        )}
+
+        {/* TAB 3: SCHEDULE & SLOTS MANAGEMENT */}
+        {activeTab === 'schedule' && scheduleData && (
+          <div className="bg-white rounded-3xl p-6 sm:p-10 border border-[#E8E4DA] shadow-sm space-y-6" data-testid="admin-schedule-tab">
+            <div className="space-y-1">
+              <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Schedule & Slot Configuration</h2>
+              <p className="text-xs sm:text-sm text-[#6B7280]">
+                Configure clinic opening hours, slot durations, break intervals, and blocked dates. Changes immediately reflect in patient booking calculations.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveSchedule} className="space-y-6">
+              
+              {/* Working Days */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
+                  Operating Days
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
+                    const isChecked = scheduleData.working_days?.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        data-testid={`working-day-${day.toLowerCase()}`}
+                        onClick={() => {
+                          const curr = scheduleData.working_days || [];
+                          const updated = isChecked ? curr.filter(d => d !== day) : [...curr, day];
+                          setScheduleData({ ...scheduleData, working_days: updated });
+                        }}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                          isChecked
+                            ? 'bg-[#4A6B5D] text-white shadow-sm'
+                            : 'bg-[#FAF8F4] border border-[#E8E4DA] text-[#6B7280]'
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Hours & Duration */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Opening Time</label>
+                  <select
+                    data-testid="schedule-opening-time"
+                    value={scheduleData.opening_time}
+                    onChange={(e) => setScheduleData({ ...scheduleData, opening_time: e.target.value })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                  >
+                    {TIME_OPTIONS.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Closing Time</label>
+                  <select
+                    data-testid="schedule-closing-time"
+                    value={scheduleData.closing_time}
+                    onChange={(e) => setScheduleData({ ...scheduleData, closing_time: e.target.value })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                  >
+                    {TIME_OPTIONS.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Slot Duration</label>
+                  <select
+                    data-testid="schedule-slot-duration"
+                    value={scheduleData.slot_duration_minutes}
+                    onChange={(e) => setScheduleData({ ...scheduleData, slot_duration_minutes: parseInt(e.target.value) })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                  >
+                    {SLOT_DURATION_OPTIONS.map((opt) => (
+                      <option key={opt.minutes} value={opt.minutes}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Break Times */}
+              <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-3">
+                <label className="block text-xs font-bold text-[#374151]">Midday Break Interval (Lunch / Sanitization)</label>
+                <div className="grid grid-cols-2 gap-4">
+                  <select
+                    value={scheduleData.break_periods?.[0]?.start || '01:30 PM'}
+                    onChange={(e) => {
+                      const updated = [{ start: e.target.value, end: scheduleData.break_periods?.[0]?.end || '02:30 PM' }];
+                      setScheduleData({ ...scheduleData, break_periods: updated });
+                    }}
+                    className="bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  >
+                    {TIME_OPTIONS.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={scheduleData.break_periods?.[0]?.end || '02:30 PM'}
+                    onChange={(e) => {
+                      const updated = [{ start: scheduleData.break_periods?.[0]?.start || '01:30 PM', end: e.target.value }];
+                      setScheduleData({ ...scheduleData, break_periods: updated });
+                    }}
+                    className="bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  >
+                    {TIME_OPTIONS.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={savingSchedule}
+                  data-testid="save-schedule-btn"
+                  className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-7 py-3 rounded-xl font-bold text-xs shadow-sm flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingSchedule ? 'Saving Settings...' : 'Save Schedule Settings'}</span>
+                </button>
+              </div>
+
+            </form>
+          </div>
+        )}
+
+        {/* TAB 4: CLINIC INFORMATION CMS */}
+        {activeTab === 'content' && contentData && (
+          <div className="bg-white rounded-3xl p-6 sm:p-10 border border-[#E8E4DA] shadow-sm space-y-6" data-testid="admin-content-tab">
+            <div className="space-y-1">
+              <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Clinic Information & Content CMS</h2>
+              <p className="text-xs sm:text-sm text-[#6B7280]">
+                Update clinic details, dentist bio, phone number, and hero copy without touching code.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveContent} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Clinic Brand Name</label>
+                  <input
+                    type="text"
+                    value={contentData.name}
+                    onChange={(e) => setContentData({ ...contentData, name: e.target.value })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Doctor Name</label>
+                  <input
+                    type="text"
+                    value={contentData.doctor_name}
+                    onChange={(e) => setContentData({ ...contentData, doctor_name: e.target.value })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Clinic Phone Number</label>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-3 bg-[#EFECE4] border border-[#D5CFBF] rounded-xl text-xs font-bold text-[#4B5563] select-none">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      data-testid="content-phone-input"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="98765 43210"
+                      value={phoneDigits}
+                      onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">WhatsApp Number</label>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-3 bg-[#EFECE4] border border-[#D5CFBF] rounded-xl text-xs font-bold text-[#4B5563] select-none">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      data-testid="content-whatsapp-input"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="98765 43210"
+                      value={whatsappDigits}
+                      onChange={(e) => setWhatsappDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-[#374151]">Clinic Address</label>
+                <input
+                  type="text"
+                  value={contentData.address}
+                  onChange={(e) => setContentData({ ...contentData, address: e.target.value })}
+                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                />
+              </div>
+
+              <div className="space-y-4 pt-2 border-t border-[#E8E4DA]">
+                <div className="pt-2">
+                  <label className="block text-xs font-bold text-[#374151]">Google Maps</label>
+                  <p className="text-[10px] text-[#6B7280]">
+                    Kept separate from Social Links since it's a location, not a social platform.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Maps Link (for "Open on Google Maps" buttons)</label>
+                  <input
+                    type="url"
+                    placeholder="https://maps.google.com/?q=..."
+                    value={contentData.google_maps_url}
+                    onChange={(e) => setContentData({ ...contentData, google_maps_url: e.target.value })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#374151]">Embedded Map Code (for the map shown on the Home & Contact pages)</label>
+                  <textarea
+                    rows="2"
+                    placeholder="https://www.google.com/maps/embed?pb=..."
+                    value={contentData.google_maps_embed}
+                    onChange={(e) => setContentData({ ...contentData, google_maps_embed: e.target.value })}
+                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                  ></textarea>
+                  <p className="text-[10px] text-[#6B7280]">
+                    Get this from Google Maps: search your clinic → Share → Embed a map → Copy HTML, then paste just the link inside <code>src="..."</code> here.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-[#374151]">Doctor Bio / Philosophy</label>
+                <textarea
+                  rows="3"
+                  value={contentData.doctor_bio}
+                  onChange={(e) => setContentData({ ...contentData, doctor_bio: e.target.value })}
+                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+                ></textarea>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-[#E8E4DA]">
+                <label className="block text-xs font-bold text-[#374151] pt-2">Social Links</label>
+                <p className="text-[10px] text-[#6B7280]">
+                  Only platforms you add here will show as icons on the public site. Leave a platform out if you don't have one.
+                </p>
+                {(contentData.social_links || []).map((link, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <select
+                      value={link.platform}
+                      onChange={(e) => {
+                        const updated = [...contentData.social_links];
+                        updated[idx] = { ...updated[idx], platform: e.target.value };
+                        setContentData({ ...contentData, social_links: updated });
+                      }}
+                      className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none w-36"
+                    >
+                      <option value="Instagram">Instagram</option>
+                      <option value="Facebook">Facebook</option>
+                      <option value="LinkedIn">LinkedIn</option>
+                      <option value="YouTube">YouTube</option>
+                    </select>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={link.url}
+                      onChange={(e) => {
+                        const updated = [...contentData.social_links];
+                        updated[idx] = { ...updated[idx], url: e.target.value };
+                        setContentData({ ...contentData, social_links: updated });
+                      }}
+                      className="flex-1 bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = contentData.social_links.filter((_, i) => i !== idx);
+                        setContentData({ ...contentData, social_links: updated });
+                      }}
+                      className="text-[#9CA3AF] hover:text-[#EF4444] p-1"
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = [...(contentData.social_links || []), { platform: 'Instagram', url: '' }];
+                    setContentData({ ...contentData, social_links: updated });
+                  }}
+                  className="text-xs font-bold text-[#4A6B5D] hover:underline"
+                >
+                  + Add Social Link
+                </button>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={savingContent}
+                  data-testid="save-content-btn"
+                  className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-7 py-3 rounded-xl font-bold text-xs shadow-sm flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingContent ? 'Saving Content...' : 'Save Clinic Information'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+                {/* TAB 5: TREATMENTS CMS */}
+        {activeTab === 'treatments' && (
+          <div className="space-y-6" data-testid="admin-treatments-tab">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Treatments Manager ({treatmentsList.length})</h2>
+                <p className="text-xs text-[#6B7280]">Manage services and replace treatment images.</p>
+              </div>
+            </div>
+
+            <div ref={treatmentFormRef} className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-[#E8E4DA] shadow-sm space-y-4">
+              <h3 className="font-serif text-lg font-bold text-[#1F2937]">
+                {editingTreatment ? 'Edit Treatment' : 'Add New Treatment'}
+              </h3>
+              <form onSubmit={handleSaveTreatment} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Treatment Name (e.g. Root Canal Treatment)"
+                    value={newTreatment.name}
+                    onChange={(e) => handleTreatmentNameChange(e.target.value)}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="URL Slug (e.g. root-canal-treatment)"
+                    value={newTreatment.slug}
+                    onChange={(e) => {
+                      setSlugManuallyEdited(true);
+                      setNewTreatment({ ...newTreatment, slug: slugify(e.target.value) });
+                    }}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <select
+                    required
+                    value={newTreatment.category}
+                    onChange={(e) => setNewTreatment({ ...newTreatment, category: e.target.value })}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  >
+                    <option value="" disabled>Select Category...</option>
+                    {TREATMENT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={newTreatment.duration}
+                    onChange={(e) => setNewTreatment({ ...newTreatment, duration: e.target.value })}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  >
+                    {DURATION_OPTIONS.map((label) => (
+                      <option key={label} value={label}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <textarea
+                  rows="2"
+                  required
+                  placeholder="Short description (shown on treatment cards)..."
+                  value={newTreatment.short_description}
+                  onChange={(e) => setNewTreatment({ ...newTreatment, short_description: e.target.value })}
+                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                ></textarea>
+
+                <textarea
+                  rows="4"
+                  required
+                  placeholder="Full description (shown on the treatment's own page)..."
+                  value={newTreatment.full_description}
+                  onChange={(e) => setNewTreatment({ ...newTreatment, full_description: e.target.value })}
+                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                ></textarea>
+
+                <div>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    required={!editingTreatment}
+                    onChange={(e) => setTreatmentFile(e.target.files?.[0] || null)}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none file:mr-3 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:bg-[#4A6B5D] file:text-white"
+                  />
+                  {editingTreatment && (
+                    <p className="text-[10px] text-[#6B7280] mt-1">
+                      Leave the file picker empty to keep the current photo, or choose a new file to replace it.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-[#374151]">Highlights (key selling points)</label>
+                  {newTreatment.highlights.map((h, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder={`Highlight ${idx + 1} (e.g. Pain-free procedure)`}
+                        value={h}
+                        onChange={(e) => handleHighlightChange(idx, e.target.value)}
+                        className="flex-1 bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                      />
+                      {newTreatment.highlights.length > 1 && (
+                        <button type="button" onClick={() => removeHighlightRow(idx)} className="text-[#9CA3AF] hover:text-[#EF4444] p-1">
+                          <XCircle className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button type="button" onClick={addHighlightRow} className="text-xs font-bold text-[#4A6B5D] hover:underline">
+                    + Add Highlight
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-[#374151]">FAQs</label>
+                  {newTreatment.faqs.map((f, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="Question"
+                          value={f.q}
+                          onChange={(e) => handleFaqChange(idx, 'q', e.target.value)}
+                          className="flex-1 bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                        />
+                        {newTreatment.faqs.length > 1 && (
+                          <button type="button" onClick={() => removeFaqRow(idx)} className="text-[#9CA3AF] hover:text-[#EF4444] p-1">
+                            <XCircle className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <textarea
+                        rows="2"
+                        placeholder="Answer"
+                        value={f.a}
+                        onChange={(e) => handleFaqChange(idx, 'a', e.target.value)}
+                        className="w-full bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                      ></textarea>
+                    </div>
+                  ))}
+                  <button type="button" onClick={addFaqRow} className="text-xs font-bold text-[#4A6B5D] hover:underline">
+                    + Add FAQ
+                  </button>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  {editingTreatment && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditTreatment}
+                      className="bg-white border border-[#D5CFBF] hover:bg-[#FAF8F4] text-[#4B5563] px-5 py-2.5 rounded-xl text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={savingTreatment}
+                    className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    {editingTreatment ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    <span>{savingTreatment ? 'Saving...' : editingTreatment ? 'Update Treatment' : 'Add Treatment'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {treatmentsList.map((t) => (
+                <div key={t.id} className="p-4 rounded-2xl bg-white border border-[#E8E4DA] space-y-3 shadow-sm flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#FAF8F4]">
+                      <img src={t.image_url} alt={t.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-[#4A6B5D] bg-[#E8EFEA] px-2 py-0.5 rounded">
+                        {t.category}
+                      </span>
+                      <h4 className="font-serif font-bold text-base text-[#1F2937] mt-1">{t.name}</h4>
+                      <p className="text-xs text-[#6B7280] line-clamp-2 mt-0.5">{t.short_description}</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#E8E4DA] flex items-center justify-between text-xs">
+                    <span className="text-[#9CA3AF] text-[11px]">{t.duration || '30 mins'}</span>
+                    <div className="flex items-center gap-3">
+                      <Link to={`/treatments/${t.slug}`} target="_blank" className="text-[#4A6B5D] font-bold hover:underline">
+                        View →
+                      </Link>
+                      <button onClick={() => handleEditTreatmentClick(t)} className="text-[#9CA3AF] hover:text-[#4A6B5D]" title="Edit treatment">
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleDeleteTreatment(t.id)} className="text-[#9CA3AF] hover:text-[#EF4444]" title="Delete treatment">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: GALLERY PHOTOS */}
+                {activeTab === 'gallery' && (
+          <div className="space-y-6" data-testid="admin-gallery-tab">
+            <div ref={galleryFormRef} className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-[#E8E4DA] shadow-sm space-y-4">
+              <h3 className="font-serif text-lg font-bold text-[#1F2937]">
+                {editingGalleryId ? 'Edit Gallery Photo' : 'Add New Photo to Gallery'}
+              </h3>
+              <form onSubmit={handleAddGallery} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Photo Title (e.g. Sterilization Suite)"
+                  value={newGalleryItem.title}
+                  onChange={(e) => setNewGalleryItem({ ...newGalleryItem, title: e.target.value })}
+                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                />
+                <select
+                  value={newGalleryItem.category}
+                  onChange={(e) => setNewGalleryItem({ ...newGalleryItem, category: e.target.value })}
+                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                >
+                  <option value="Clinic Interior">Clinic Interior</option>
+                  <option value="Treatment Suites">Treatment Suites</option>
+                  <option value="Consultation">Consultation</option>
+                  <option value="Technology">Technology</option>
+                </select>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  required={!editingGalleryId}
+                  onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
+                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none file:mr-3 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:bg-[#4A6B5D] file:text-white"
+                />
+                {editingGalleryId && (
+                  <p className="sm:col-span-3 text-[10px] text-[#6B7280]">
+                    Leave the file picker empty to keep the current photo, or choose a new file to replace it.
+                  </p>
+                )}
+                <div className="sm:col-span-3 flex justify-end gap-2">
+                  {editingGalleryId && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditGallery}
+                      className="bg-white border border-[#D5CFBF] hover:bg-[#FAF8F4] text-[#4B5563] px-5 py-2.5 rounded-xl text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={uploadingGallery}
+                    data-testid="add-gallery-photo-btn"
+                    className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    {editingGalleryId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    <span>{uploadingGallery ? 'Uploading...' : editingGalleryId ? 'Update Photo' : 'Add Photo'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Current Photos */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {galleryList.map((item) => (
+                <div key={item.id} className="p-3 rounded-2xl bg-white border border-[#E8E4DA] space-y-2 shadow-sm relative group">
+                  <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#FAF8F4]">
+                    <img src={item.image_url} alt={item.title} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                                        <div>
+                      <p className="font-bold text-[#1F2937] text-xs break-words">{item.title}</p>
+                      <span className="text-[10px] text-[#6B7280]">{item.category}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleEditGalleryClick(item)}
+                        className="text-[#9CA3AF] hover:text-[#4A6B5D] p-1"
+                        title="Edit photo"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteGallery(item.id)}
+                        className="text-[#9CA3AF] hover:text-[#EF4444] p-1"
+                        title="Delete photo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 7: TESTIMONIALS */}
+        {activeTab === 'testimonials' && (
+          <div className="space-y-6" data-testid="admin-testimonials-tab">
+            <div ref={testimonialFormRef} className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-[#E8E4DA] shadow-sm space-y-4">
+              <h3 className="font-serif text-lg font-bold text-[#1F2937]">
+                {editingTestimonialId ? 'Edit Patient Review' : 'Add Patient Review'}</h3>
+              <form onSubmit={handleAddTestimonial} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Patient Name (e.g. S. Nair)"
+                    value={newTestimonial.author_name}
+                    onChange={(e) => setNewTestimonial({ ...newTestimonial, author_name: e.target.value })}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Treatment Tag (e.g. Teeth Cleaning)"
+                    value={newTestimonial.treatment_tag}
+                    onChange={(e) => setNewTestimonial({ ...newTestimonial, treatment_tag: e.target.value })}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  />
+                  <select
+                    value={newTestimonial.rating}
+                    onChange={(e) => setNewTestimonial({ ...newTestimonial, rating: parseInt(e.target.value) })}
+                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                  >
+                    <option value={5}>5 Stars ★★★★★</option>
+                    <option value={4}>4 Stars ★★★★</option>
+                    <option value={3}>3 Stars ★★★</option>
+                    <option value={2}>2 Stars ★★</option>
+                    <option value={1}>1 Star ★</option>
+                  </select>
+                </div>
+                <textarea
+                  rows="2"
+                  required
+                  placeholder="Review text..."
+                  value={newTestimonial.review_text}
+                  onChange={(e) => setNewTestimonial({ ...newTestimonial, review_text: e.target.value })}
+                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                ></textarea>
+                                <div className="flex justify-end gap-2">
+                  {editingTestimonialId && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditTestimonial}
+                      className="bg-white border border-[#D5CFBF] hover:bg-[#FAF8F4] text-[#4B5563] px-5 py-2.5 rounded-xl text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5"
+                  >
+                    {editingTestimonialId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    <span>{editingTestimonialId ? 'Update Review' : 'Save Review'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {testimonialsList.map((t) => (
+                <div key={t.id} className="p-5 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm flex flex-col justify-between space-y-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#EAB308] text-xs">{'★'.repeat(t.rating)}</span>
+                      <span className="text-[11px] font-bold text-[#4A6B5D] bg-[#E8EFEA] px-2 py-0.5 rounded">
+                        {t.treatment_tag}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#4B5563] italic">"{t.review_text}"</p>
+                  </div>
+                                    <div className="pt-2 border-t border-[#E8E4DA] flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#1F2937]">{t.author_name}</span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => handleEditTestimonialClick(t)}
+                        className="text-[#9CA3AF] hover:text-[#4A6B5D]"
+                        title="Edit review"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTestimonial(t.id)}
+                        className="text-[#9CA3AF] hover:text-[#EF4444]"
+                        title="Delete review"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 8: ENQUIRIES INBOX */}
+        {activeTab === 'enquiries' && (
+          <div className="space-y-4" data-testid="admin-enquiries-tab">
+            <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Contact Form Submissions ({enquiries.length})</h2>
+            
+            {enquiries.length === 0 ? (
+              <div className="p-12 text-center bg-white rounded-2xl border border-[#E8E4DA] text-xs text-[#6B7280]">
+                No contact form enquiries yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {enquiries.map((enq) => (
+                  <div key={enq.id} className="p-5 rounded-2xl bg-white border border-[#E8E4DA] shadow-sm space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#1F2937] text-sm">{enq.name}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          enq.status === 'CONTACTED' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FEF3C7] text-[#92400E]'
+                        }`}>
+                          {enq.status}
+                        </span>
+                      </div>
+                      <span className="text-[#9CA3AF]">{new Date(enq.created_at).toLocaleDateString()}</span>
+                    </div>
+
+                                        <div className="text-xs text-[#4B5563] space-y-1">
+                      <p><strong>Phone:</strong> <a href={`tel:${enq.phone}`} className="text-[#4A6B5D] underline">{enq.phone}</a> {enq.email && `• Email: ${enq.email}`}</p>
+                      <p className="bg-[#FAF8F4] p-3 rounded-xl border border-[#E8E4DA] italic text-[#1F2937]">
+                        "{enq.message}"
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      {enq.status !== 'CONTACTED' && (
+                        <button
+                          onClick={() => handleMarkEnquiryContacted(enq.id)}
+                          className="px-3 py-1.5 rounded-lg bg-[#D1FAE5] text-[#065F46] text-[10px] font-bold uppercase hover:bg-[#A7F3D0] transition-colors"
+                        >
+                          Mark Contacted
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDeleteEnquiry(enq.id)}
+                        className="px-3 py-1.5 rounded-lg bg-[#FEF2F2] text-[#991B1B] text-[10px] font-bold uppercase hover:bg-[#FCA5A5] transition-colors"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+};
