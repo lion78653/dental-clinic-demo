@@ -44,12 +44,12 @@ export const Home = () => {
     <div className="space-y-16 sm:space-y-24 pb-12" data-testid="homepage-container">
       
       {/* 1. HERO SECTION */}
-      <section className="relative pt-6 sm:pt-12 pb-12 sm:pb-20 overflow-hidden" data-testid="hero-section">
+      <section className="relative pt-6 sm:pt-10 pb-12 sm:pb-12 overflow-hidden" data-testid="hero-section">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
             
             {/* Hero Left Content */}
-            <div className="lg:col-span-7 space-y-6 sm:space-y-8">
+            <div className="lg:col-span-7 space-y-6 sm:space-y-6">
               
               {/* Trust Pill */}
               <a
