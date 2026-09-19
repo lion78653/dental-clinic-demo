@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { useClinic } from '../../context/ClinicContext';
 import { Phone, MessageCircle, Calendar, Menu, X, Sparkles, MapPin } from 'lucide-react';
@@ -149,8 +150,8 @@ export const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
-      {mobileMenuOpen && (
+      {/* Mobile Drawer Menu — rendered via Portal to escape the header's backdrop-blur boundary */}
+      {mobileMenuOpen && createPortal(
         <>
           {/* Dark backdrop overlay */}
           <div
@@ -222,7 +223,8 @@ export const Navbar = () => {
               </div>
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
     </header>
   );
