@@ -89,68 +89,62 @@ export const Navbar = () => {
             </div>
           </Link>
 
-          {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2" data-testid="desktop-nav">
-            {navLinks.map((link) => (
+          {/* Right-side group: nav links + CTA + mobile toggle, always hugging the right edge together */}
+          <div className="flex items-center gap-2 lg:gap-6">
+
+            {/* Desktop Nav Links */}
+            <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2" data-testid="desktop-nav">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.name}
+                  to={link.path}
+                  data-testid={`nav-link-${link.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+                  className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+                    isActive(link.path)
+                      ? 'text-[#4A6B5D] bg-[#4A6B5D]/10 font-semibold'
+                      : 'text-[#4B5563] hover:text-[#1F2937] hover:bg-[#EFECE4]'
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              ))}
+            </nav>
+
+            {/* Primary CTA */}
+            <div className="hidden sm:flex items-center gap-3">
               <Link
-                key={link.name}
-                to={link.path}
-                data-testid={`nav-link-${link.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
-                  isActive(link.path)
-                    ? 'text-[#4A6B5D] bg-[#4A6B5D]/10 font-semibold'
-                    : 'text-[#4B5563] hover:text-[#1F2937] hover:bg-[#EFECE4]'
-                }`}
+                to="/book-appointment"
+                data-testid="nav-book-appointment-btn"
+                className="inline-flex items-center gap-2 bg-[#4A6B5D] hover:bg-[#3E5C4E] text-white px-5 py-2.5 rounded-xl font-medium text-sm shadow-sm hover:shadow transition-all duration-200"
               >
-                {link.name}
+                <Calendar className="w-4 h-4" />
+                <span>Book Appointment</span>
               </Link>
-            ))}
-          </nav>
+            </div>
 
-          {/* Primary CTA & Phone Action */}
-          <div className="hidden sm:flex items-center gap-3">
-            <a
-              href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="nav-whatsapp-cta"
-              className="p-2.5 rounded-full border border-[#D5CFBF] text-[#4A6B5D] hover:bg-[#4A6B5D] hover:text-white transition-all shadow-sm"
-              title="Chat on WhatsApp"
-            >
-              <MessageCircle className="w-4 h-4" />
-            </a>
-            <Link
-              to="/book-appointment"
-              data-testid="nav-book-appointment-btn"
-              className="inline-flex items-center gap-2 bg-[#4A6B5D] hover:bg-[#3E5C4E] text-white px-5 py-2.5 rounded-xl font-medium text-sm shadow-sm hover:shadow transition-all duration-200"
-            >
-              <Calendar className="w-4 h-4" />
-              <span>Book Appointment</span>
-            </Link>
-          </div>
-
-          {/* Mobile Menu Toggle Button */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <Link
-              to="/book-appointment"
-              data-testid="nav-mobile-book-btn"
-              className="sm:hidden inline-flex items-center gap-1.5 bg-[#4A6B5D] text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Book</span>
-            </Link>
-            <button
-              type="button"
-              data-testid="mobile-menu-toggle"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-[#374151] hover:bg-[#EFECE4] transition-colors"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
+            {/* Mobile Menu Toggle Button */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <Link
+                to="/book-appointment"
+                data-testid="nav-mobile-book-btn"
+                className="sm:hidden inline-flex items-center gap-1.5 bg-[#4A6B5D] text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Book</span>
+              </Link>
+              <button
+                type="button"
+                data-testid="mobile-menu-toggle"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="p-2 rounded-lg text-[#374151] hover:bg-[#EFECE4] transition-colors"
+                aria-label="Toggle menu"
+              >
+                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+        </div>
 
       {/* Mobile Drawer Menu — rendered via Portal to escape the header's backdrop-blur boundary */}
       {mobileMenuOpen && createPortal(
