@@ -79,44 +79,6 @@ export const Home = () => {
                 </h1>
               </div>
 
-              {/* Supporting Text */}
-              <p className="text-base sm:text-lg text-[#4B5563] leading-relaxed max-w-2xl">
-                Led by <strong className="font-semibold text-[#1F2937]">{clinicInfo?.doctor_name || 'our dentist'}</strong>, {clinicInfo?.name || 'the clinic'} delivers thoughtful, patient-focused dentistry in a warm and comfortable clinic setting in {clinicInfo?.area || 'your neighbourhood'}.
-              </p>
-
-              {/* CTAs */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
-                <Link
-                  to="/book-appointment"
-                  data-testid="hero-book-btn"
-                  className="inline-flex items-center justify-center gap-2.5 bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-7 py-4 rounded-xl font-semibold text-base shadow-md hover:shadow-lg transition-all active:scale-95"
-                >
-                  <span>Book Appointment</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-
-                <a
-                  href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '') || "0000000000"}`}
-                  data-testid="hero-call-btn"
-                  className="inline-flex items-center justify-center gap-2 bg-white border border-[#D5CFBF] hover:bg-[#F3F0E6] text-[#1F2937] px-6 py-4 rounded-xl font-semibold text-base shadow-sm transition-all"
-                >
-                  <Phone className="w-4 h-4 text-[#4A6B5D]" />
-                  <span>Call: {clinicInfo?.phone || "+00 00000 00000"}</span>
-                </a>
-
-                <a
-                  href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="hero-whatsapp-btn"
-                  className="inline-flex items-center justify-center gap-2 bg-[#25D366]/10 border border-[#25D366]/40 hover:bg-[#25D366]/20 text-[#128C7E] px-4 py-4 rounded-xl font-semibold text-base transition-all"
-                  title="Chat on WhatsApp"
-                >
-                  <MessageCircle className="w-5 h-5 text-[#25D366]" />
-                  <span className="sm:hidden">WhatsApp</span>
-                </a>
-              </div>
-
               {/* Highlights Checklist */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-[#E8E4DA] text-xs sm:text-sm text-[#4B5563]">
                 <div className="flex items-center gap-2">

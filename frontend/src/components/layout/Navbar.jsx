@@ -50,20 +50,20 @@ export const Navbar = () => {
             <a 
               href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`} 
               data-testid="nav-top-phone"
-              className="flex items-center gap-1.5 hover:text-white transition-colors"
+              className="flex items-center hover:text-white transition-colors"
+              title={clinicInfo?.phone || "+00 00000 00000"}
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>{clinicInfo?.phone || "+00 00000 00000"}</span>
             </a>
             <a 
               href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
               target="_blank"
               rel="noopener noreferrer"
               data-testid="nav-top-whatsapp"
-              className="hidden sm:flex items-center gap-1.5 hover:text-white transition-colors"
+              className="flex items-center hover:text-white transition-colors"
+              title="Chat on WhatsApp"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
             </a>
           </div>
         </div>
