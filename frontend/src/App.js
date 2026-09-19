@@ -4,7 +4,6 @@ import { AuthProvider } from "./context/AuthContext";
 import { ClinicProvider } from "./context/ClinicContext";
 import { Navbar } from "./components/layout/Navbar";
 import { Footer } from "./components/layout/Footer";
-import { StickyMobileBar } from "./components/layout/StickyMobileBar";
 import { Home } from "./pages/Home";
 import { About } from "./pages/About";
 import { Treatments } from "./pages/Treatments";
@@ -26,14 +25,13 @@ const ScrollToTop = () => {
   return null;
 };
 
-// Layout wrapper for public pages with Navbar, Footer & Sticky Mobile Bar
+// Layout wrapper for public pages with Navbar & Footer
 const PublicLayout = ({ children }) => {
   return (
     <div className="flex flex-col min-h-screen">
       <Navbar />
       <main className="flex-1">{children}</main>
       <Footer />
-      <StickyMobileBar />
     </div>
   );
 };

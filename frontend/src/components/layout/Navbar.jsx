@@ -151,57 +151,78 @@ export const Navbar = () => {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div data-testid="mobile-menu-drawer" className="lg:hidden border-t border-[#E8E4DA] bg-[#FAF8F4] px-4 pt-3 pb-6 space-y-2 shadow-xl animate-in slide-in-from-top duration-200">
-          <div className="flex flex-col space-y-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                to={link.path}
-                data-testid={`mobile-nav-link-${link.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`px-4 py-3 rounded-xl text-base font-medium transition-colors ${
-                  isActive(link.path)
-                    ? 'text-[#4A6B5D] bg-[#4A6B5D]/10 font-semibold'
-                    : 'text-[#374151] hover:bg-[#EFECE4]'
-                }`}
-              >
-                {link.name}
-              </Link>
-            ))}
-          </div>
+        <>
+          {/* Dark backdrop overlay */}
+          <div
+            className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+          />
 
-          <div className="pt-4 border-t border-[#E8E4DA] flex flex-col gap-2.5">
-            <Link
-              to="/book-appointment"
-              data-testid="mobile-menu-book-btn"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full flex items-center justify-center gap-2 bg-[#4A6B5D] text-white py-3 rounded-xl font-medium text-sm shadow-sm"
-            >
-              <Calendar className="w-4 h-4" />
-              <span>Book Appointment</span>
-            </Link>
-            <div className="grid grid-cols-2 gap-2">
-              <a
-                href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`}
-                data-testid="mobile-menu-call-btn"
-                className="flex items-center justify-center gap-2 border border-[#D5CFBF] bg-white py-2.5 rounded-xl text-xs font-semibold text-[#1F2937]"
+          {/* Slide-in panel from the right */}
+          <div
+            data-testid="mobile-menu-drawer"
+            className="fixed top-0 right-0 z-50 h-full w-[82%] max-w-xs bg-[#FAF8F4] px-4 pt-4 pb-6 space-y-2 shadow-2xl overflow-y-auto lg:hidden animate-in slide-in-from-right duration-200"
+          >
+            <div className="flex items-center justify-end pb-2">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-2 rounded-lg text-[#374151] hover:bg-[#EFECE4] transition-colors"
+                aria-label="Close menu"
               >
-                <Phone className="w-3.5 h-3.5 text-[#4A6B5D]" />
-                <span>Call Clinic</span>
-              </a>
-              <a
-                href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="mobile-menu-wa-btn"
-                className="flex items-center justify-center gap-2 border border-[#D5CFBF] bg-white py-2.5 rounded-xl text-xs font-semibold text-[#4A6B5D]"
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="flex flex-col space-y-1">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.name}
+                  to={link.path}
+                  data-testid={`mobile-nav-link-${link.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`px-4 py-3 rounded-xl text-base font-medium transition-colors ${
+                    isActive(link.path)
+                      ? 'text-[#4A6B5D] bg-[#4A6B5D]/10 font-semibold'
+                      : 'text-[#374151] hover:bg-[#EFECE4]'
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              ))}
+            </div>
+
+            <div className="pt-4 border-t border-[#E8E4DA] flex flex-col gap-2.5">
+              <Link
+                to="/book-appointment"
+                data-testid="mobile-menu-book-btn"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full flex items-center justify-center gap-2 bg-[#4A6B5D] text-white py-3 rounded-xl font-medium text-sm shadow-sm"
               >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
-              </a>
+                <Calendar className="w-4 h-4" />
+                <span>Book Appointment</span>
+              </Link>
+              <div className="grid grid-cols-2 gap-2">
+                <a href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`}
+                  data-testid="mobile-menu-call-btn"
+                  className="flex items-center justify-center gap-2 border border-[#D5CFBF] bg-white py-2.5 rounded-xl text-xs font-semibold text-[#1F2937]"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#4A6B5D]" />
+                  <span>Call Clinic</span>
+                </a>
+                <a href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="mobile-menu-wa-btn"
+                  className="flex items-center justify-center gap-2 border border-[#D5CFBF] bg-white py-2.5 rounded-xl text-xs font-semibold text-[#4A6B5D]"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </header>
   );
