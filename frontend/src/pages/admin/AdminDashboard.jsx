@@ -7,9 +7,8 @@ import {
   Calendar, Clock, CheckCircle2, XCircle, AlertCircle, RefreshCw, 
   Search, Filter, LogOut, Settings, LayoutDashboard, Image as ImageIcon,
   MessageSquare, User, Phone, Mail, Edit3, Trash2, Plus, Save, ChevronRight,
-  MessageCircle
+  MessageCircle, Menu, X
 } from 'lucide-react';
-
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
 
@@ -23,6 +22,7 @@ export const AdminDashboard = () => {
 
   // Active Tab: overview, appointments, schedule, content, treatments, gallery, testimonials, enquiries
   const [activeTab, setActiveTab] = useState('overview');
+  const [mobileTabMenuOpen, setMobileTabMenuOpen] = useState(false);
 
   // Overview Stats
   const [stats, setStats] = useState(null);
@@ -102,6 +102,11 @@ export const AdminDashboard = () => {
       navigate('/admin/login');
     }
   }, [user, authLoading, navigate]);
+
+  useEffect(() => {
+    document.body.style.overflow = mobileTabMenuOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [mobileTabMenuOpen]);
 
   // Load Initial Data
   const loadDashboardData = async () => {
@@ -669,8 +674,8 @@ export const AdminDashboard = () => {
         )}
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none" data-testid="admin-tab-nav">
-          {[
+        {(() => {
+          const adminTabs = [
             { id: 'overview', label: 'Overview & Stats', icon: LayoutDashboard },
             { id: 'appointments', label: `Appointments (${appointments.filter(a => a.status === 'PENDING').length} Pending)`, icon: Calendar },
             { id: 'schedule', label: 'Schedule & Slots', icon: Clock },
@@ -679,25 +684,105 @@ export const AdminDashboard = () => {
             { id: 'gallery', label: 'Gallery Photos', icon: ImageIcon },
             { id: 'testimonials', label: 'Testimonials', icon: MessageSquare },
             { id: 'enquiries', label: `Enquiries (${enquiries.filter(e => e.status === 'NEW').length})`, icon: Mail },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            return (
+          ];
+          const activeTabInfo = adminTabs.find(t => t.id === activeTab);
+          const ActiveIcon = activeTabInfo?.icon;
+
+          return (
+            <>
+              {/* Desktop: horizontal tab row */}
+              <div className="hidden md:flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none" data-testid="admin-tab-nav">
+                {adminTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      data-testid={`admin-tab-${tab.id}`}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                        activeTab === tab.id
+                          ? 'bg-[#4A6B5D] text-white shadow-sm'
+                          : 'bg-white border border-[#E8E4DA] text-[#4B5563] hover:bg-[#EFECE4]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Mobile: button showing current section, opens a side drawer to switch */}
               <button
-                key={tab.id}
-                data-testid={`admin-tab-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                  activeTab === tab.id
-                    ? 'bg-[#4A6B5D] text-white shadow-sm'
-                    : 'bg-white border border-[#E8E4DA] text-[#4B5563] hover:bg-[#EFECE4]'
-                }`}
+                type="button"
+                data-testid="admin-tab-menu-toggle"
+                onClick={() => setMobileTabMenuOpen(true)}
+                className="md:hidden w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-xs font-bold bg-white border border-[#E8E4DA] text-[#1F2937] shadow-sm"
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
+                <span className="flex items-center gap-2">
+                  {ActiveIcon && <ActiveIcon className="w-4 h-4 text-[#4A6B5D]" />}
+                  <span>{activeTabInfo?.label}</span>
+                </span>
+                <Menu className="w-4 h-4 text-[#4B5563]" />
               </button>
-            );
-          })}
-        </div>
+
+              {mobileTabMenuOpen && (
+                <>
+                  {/* Backdrop overlay */}
+                  <div
+                    data-testid="admin-tab-menu-backdrop"
+                    className="fixed inset-0 z-40 bg-black/40 md:hidden animate-in fade-in duration-200"
+                    onClick={() => setMobileTabMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+
+                  {/* Side panel */}
+                  <div
+                    data-testid="admin-tab-menu-drawer"
+                    className="fixed top-0 right-0 z-50 h-full w-[82%] max-w-sm bg-[#FAF8F4] border-l border-[#E8E4DA] shadow-2xl md:hidden animate-in slide-in-from-right duration-300 flex flex-col"
+                  >
+                    <div className="flex items-center justify-between px-5 h-20 border-b border-[#E8E4DA] flex-shrink-0">
+                      <span className="font-serif text-lg font-semibold text-[#1F2937]">Admin Sections</span>
+                      <button
+                        type="button"
+                        data-testid="admin-tab-menu-close"
+                        onClick={() => setMobileTabMenuOpen(false)}
+                        className="p-2 rounded-lg text-[#374151] hover:bg-[#EFECE4] transition-colors"
+                        aria-label="Close menu"
+                      >
+                        <X className="w-6 h-6" />
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-2">
+                      {adminTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        return (
+                          <button
+                            key={tab.id}
+                            data-testid={`admin-tab-mobile-${tab.id}`}
+                            onClick={() => {
+                              setActiveTab(tab.id);
+                              setMobileTabMenuOpen(false);
+                            }}
+                            className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-left transition-all ${
+                              activeTab === tab.id
+                                ? 'bg-[#4A6B5D] text-white shadow-sm'
+                                : 'bg-white border border-[#E8E4DA] text-[#4B5563] hover:bg-[#EFECE4]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4 flex-shrink-0" />
+                            <span>{tab.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          );
+        })()}
 
         {/* TAB 1: OVERVIEW & STATS */}
         {activeTab === 'overview' && (
