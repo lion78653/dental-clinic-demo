@@ -161,7 +161,7 @@ export const Navbar = () => {
           {/* Slide-in panel from the right */}
           <div
             data-testid="mobile-menu-drawer"
-            className="fixed top-0 right-0 z-50 h-full w-[82%] max-w-xs bg-[#FAF8F4] px-4 pt-4 pb-6 space-y-2 shadow-2xl overflow-y-auto lg:hidden animate-in slide-in-from-right duration-200"
+            className="fixed top-0 right-0 z-50 h-screen w-[82%] max-w-xs bg-[#FAF8F4] px-4 pt-4 pb-6 space-y-2 shadow-2xl overflow-y-auto lg:hidden animate-in slide-in-from-right duration-200"
           >
             <div className="flex items-center justify-end pb-2">
               <button
