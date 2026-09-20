@@ -41,7 +41,7 @@ export const Home = () => {
     : treatments.filter(t => t.category === activeCategory).slice(0, 8);
 
   return (
-    <div className="space-y-10 sm:space-y-14 pb-12" data-testid="homepage-container">
+    <div className="space-y-8 sm:space-y-10 pb-12" data-testid="homepage-container">
       
       {/* 1. HERO SECTION */}
       <section className="relative pt-6 sm:pt-10 pb-12 sm:pb-12 overflow-hidden" data-testid="hero-section">
