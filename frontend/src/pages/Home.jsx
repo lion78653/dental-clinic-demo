@@ -101,7 +101,7 @@ export const Home = () => {
               <div className="relative mx-auto max-w-md lg:max-w-none">
                 
                 {/* Main Hero Card with High-Res Clinic Imagery */}
-                <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white aspect-[4/5] lg:aspect-[6/5] bg-[#EFECE4]">
+                <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white aspect-[4/5] lg:aspect-[3/2] bg-[#EFECE4]">
                   <img
                     src="https://images.unsplash.com/photo-1762625570087-6d98fca29531?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHw0fHxtb2Rlcm4lMjBkZW50YWwlMjBjbGluaWMlMjBpbnRlcmlvciUyMHJlY2VwdGlvbnxlbnwwfHx8fDE3ODgxNzU3NDN8MA&ixlib=rb-4.1.0&q=85"
                     alt="Clinic Reception"
