@@ -46,7 +46,7 @@ export const Home = () => {
       {/* 1. HERO SECTION */}
       <section className="relative pt-6 sm:pt-10 pb-12 sm:pb-12 overflow-hidden" data-testid="hero-section">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-start">
             
             {/* Hero Left Content */}
             <div className="lg:col-span-7 space-y-6 sm:space-y-6">
@@ -101,7 +101,7 @@ export const Home = () => {
               <div className="relative mx-auto max-w-md lg:max-w-none">
                 
                 {/* Main Hero Card with High-Res Clinic Imagery */}
-                <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white aspect-[4/5] bg-[#EFECE4]">
+                <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white aspect-[4/5] lg:aspect-[6/5] bg-[#EFECE4]">
                   <img
                     src="https://images.unsplash.com/photo-1762625570087-6d98fca29531?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHw0fHxtb2Rlcm4lMjBkZW50YWwlMjBjbGluaWMlMjBpbnRlcmlvciUyMHJlY2VwdGlvbnxlbnwwfHx8fDE3ODgxNzU3NDN8MA&ixlib=rb-4.1.0&q=85"
                     alt="Clinic Reception"
