@@ -29,7 +29,7 @@ export const Navbar = () => {
     <header className="sticky top-0 z-40 bg-[#FAF8F4]/95 backdrop-blur-md border-b border-[#E8E4DA] transition-all">
       {/* Top micro bar for clinic info */}
       <div className="bg-[#4A6B5D] text-[#FBF9F5] py-1.5 px-4 sm:px-6 text-xs sm:text-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap justify-between items-center gap-2">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 font-medium">
               <MapPin className="w-3.5 h-3.5 text-[#E3EDE8]" />
@@ -72,7 +72,7 @@ export const Navbar = () => {
       </div>
 
       {/* Main Navbar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Brand Logo */}
           <Link to="/" data-testid="nav-logo" className="flex items-center gap-3 group">

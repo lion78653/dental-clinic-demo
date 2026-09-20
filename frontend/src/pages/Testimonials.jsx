@@ -31,7 +31,7 @@ export const Testimonials = () => {
       
       {/* Header Banner */}
       <section className="bg-white border-b border-[#E8E4DA] py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="max-w-3xl space-y-3">
 
             <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#1F2937]">
@@ -82,7 +82,7 @@ export const Testimonials = () => {
       </section>
 
       {/* Reviews Grid */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6" data-testid="verified-reviews-wall">
           {reviews.map((rev) => (
             <div

@@ -38,7 +38,7 @@ export const Gallery = () => {
       
       {/* Header Banner */}
       <section className="bg-white border-b border-[#E8E4DA] py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <span className="text-xs uppercase font-bold tracking-widest text-[#4A6B5D]">Clinic Photos</span>
           <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#1F2937]">
             {clinicInfo?.name || 'Our Clinic'} Gallery
@@ -68,7 +68,7 @@ export const Gallery = () => {
       </section>
 
       {/* Gallery Grid */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         {loading ? (
           <div className="text-center py-16">
             <div className="w-8 h-8 border-4 border-[#4A6B5D] border-t-transparent rounded-full animate-spin mx-auto"></div>

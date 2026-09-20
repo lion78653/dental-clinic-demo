@@ -10,7 +10,7 @@ export const Footer = () => {
 
   return (
     <footer className="bg-[#24352D] text-[#E5ECE8] pt-16 pb-24 md:pb-16 border-t border-[#31463C]" data-testid="main-footer">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-8 pb-12 border-b border-[#3B5448]">
           {/* Clinic Brand & Bio */}
           <div className="space-y-4">

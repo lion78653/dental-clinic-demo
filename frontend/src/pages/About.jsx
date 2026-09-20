@@ -11,7 +11,7 @@ export const About = () => {
       
       {/* Header Banner */}
       <section className="bg-white border-b border-[#E8E4DA] py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl space-y-4">
             <span className="text-xs uppercase font-bold tracking-widest text-[#4A6B5D]">About The Clinic</span>
             <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#1F2937]">
@@ -25,7 +25,7 @@ export const About = () => {
       </section>
 
       {/* Main Philosophy Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           
           <div className="lg:col-span-6 space-y-6">
@@ -107,7 +107,7 @@ export const About = () => {
 
       {/* Verified Clinic Details Strip */}
       <section className="bg-white border-y border-[#E8E4DA] py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center md:text-left">
             <div className="space-y-2 p-4">
               <h3 className="font-serif text-lg font-bold text-[#1F2937]">Clinic Location</h3>

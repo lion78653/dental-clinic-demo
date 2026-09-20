@@ -32,7 +32,7 @@ export const TreatmentDetail = () => {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center space-y-4" data-testid="treatment-loading">
+      <div className="max-w-[1600px] mx-auto px-4 py-20 text-center space-y-4" data-testid="treatment-loading">
         <div className="w-10 h-10 border-4 border-[#4A6B5D] border-t-transparent rounded-full animate-spin mx-auto"></div>
         <p className="text-sm text-[#6B7280]">Loading treatment details...</p>
       </div>
@@ -41,7 +41,7 @@ export const TreatmentDetail = () => {
 
   if (!treatment) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center space-y-4" data-testid="treatment-not-found">
+      <div className="max-w-[1600px] mx-auto px-4 py-20 text-center space-y-4" data-testid="treatment-not-found">
         <h1 className="font-serif text-2xl font-bold text-[#1F2937]">Treatment Not Found</h1>
         <p className="text-sm text-[#6B7280]">The requested treatment page does not exist or has been modified.</p>
         <Link to="/treatments" className="inline-block bg-[#4A6B5D] text-white px-6 py-2.5 rounded-xl text-sm font-semibold">
@@ -61,7 +61,7 @@ export const TreatmentDetail = () => {
       
       {/* Top Breadcrumb & Hero */}
       <section className="bg-white border-b border-[#E8E4DA] py-10 sm:py-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           
           <Link
             to="/treatments"
@@ -121,7 +121,7 @@ export const TreatmentDetail = () => {
       </section>
 
       {/* Main Content Details */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           
           <div className="lg:col-span-8 space-y-10">
@@ -226,7 +226,7 @@ export const TreatmentDetail = () => {
 
       {/* Related Treatments */}
       {related.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Related Dental Treatments</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {related.map((rel) => (

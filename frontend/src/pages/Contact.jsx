@@ -50,7 +50,7 @@ export const Contact = () => {
       
       {/* Header */}
       <section className="bg-white border-b border-[#E8E4DA] py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
           <span className="text-xs uppercase font-bold tracking-widest text-[#4A6B5D]">Get in Touch</span>
           <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#1F2937]">
             Contact {clinicInfo?.name || 'Our Clinic'}
@@ -62,7 +62,7 @@ export const Contact = () => {
       </section>
 
       {/* Main Grid: Details & Form */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           
           {/* Clinic Details */}
@@ -262,7 +262,7 @@ export const Contact = () => {
       </section>
 
       {/* Embedded Google Map Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl overflow-hidden border border-[#E8E4DA] shadow-sm h-[380px] bg-[#EAE7DF]" data-testid="contact-map-frame">
           <iframe
             title="Clinic Location Map"

@@ -45,7 +45,7 @@ export const Home = () => {
       
       {/* 1. HERO SECTION */}
       <section className="relative pt-6 sm:pt-10 pb-12 sm:pb-12 overflow-hidden" data-testid="hero-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-start">
             
             {/* Hero Left Content */}
@@ -151,7 +151,7 @@ export const Home = () => {
 
       {/* 2. VERIFIED TRUST STATS STRIP */}
       <section className="bg-white border-y border-[#E8E4DA] py-8 sm:py-10" data-testid="trust-metrics-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             
             <div className="space-y-1 p-3">
@@ -183,7 +183,7 @@ export const Home = () => {
       </section>
 
       {/* 3. ABOUT THE CLINIC & DR. DISHA OSWAL INTRO */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" data-testid="about-intro-section">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8" data-testid="about-intro-section">
         <div className="bg-[#FAF8F4] rounded-3xl p-6 sm:p-10 lg:p-12 border border-[#E8E4DA] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           
           <div className="lg:col-span-6 space-y-6">
@@ -267,7 +267,7 @@ export const Home = () => {
       </section>
 
       {/* 4. FEATURED TREATMENTS DIRECTORY */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8" data-testid="featured-treatments-section">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8" data-testid="featured-treatments-section">
         
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2">
@@ -362,7 +362,7 @@ export const Home = () => {
 
       {/* 5. GENUINE GOOGLE REVIEWS SECTION */}
       <section className="bg-white border-y border-[#E8E4DA] py-16" data-testid="testimonials-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <a
@@ -441,7 +441,7 @@ export const Home = () => {
       </section>
 
       {/* 6. GALLERY PREVIEW */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8" data-testid="gallery-preview-section">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8" data-testid="gallery-preview-section">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2">
             <span className="text-xs uppercase font-bold tracking-widest text-[#4A6B5D]">Inside The Clinic</span>
@@ -482,7 +482,7 @@ export const Home = () => {
       </section>
 
       {/* 7. LOCATION & DIRECTIONS SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" data-testid="location-section">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8" data-testid="location-section">
         <div className="bg-white rounded-3xl p-6 sm:p-10 border border-[#E8E4DA] shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           <div className="lg:col-span-5 space-y-6">
@@ -562,7 +562,7 @@ export const Home = () => {
       </section>
 
       {/* 8. FINAL APPOINTMENT ACTION BANNER */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" data-testid="final-cta-section">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8" data-testid="final-cta-section">
         <div className="bg-[#4A6B5D] text-white rounded-3xl p-8 sm:p-12 text-center space-y-6 shadow-xl relative overflow-hidden">
           
           <div className="max-w-2xl mx-auto space-y-3 relative z-10">
