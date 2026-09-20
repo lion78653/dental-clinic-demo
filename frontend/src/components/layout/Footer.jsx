@@ -115,12 +115,27 @@ export const Footer = () => {
                 <Clock className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
                 <span>{schedule?.working_days?.length ? `${schedule.working_days[0]} - ${schedule.working_days[schedule.working_days.length - 1]}` : 'Mon - Sat'}: {schedule?.opening_time || '10:00 AM'} - {schedule?.closing_time || '08:00 PM'}</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
-                <a href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`} data-testid="footer-phone" className="hover:text-white font-medium">
-                  Call
-                </a>
-              </div>
+            </div>
+
+            {/* Call & WhatsApp buttons */}
+            <div className="flex flex-col gap-2">
+              <a href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`}
+                data-testid="footer-phone"
+                className="w-fit h-8 px-3 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center gap-1.5 text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors text-xs font-medium"
+              >
+                <Phone className="w-4 h-4" />
+                <span>Call</span>
+              </a>
+              <a href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="footer-whatsapp"
+                className="w-fit h-8 px-3 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center gap-1.5 text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors text-xs font-medium"
+                title="WhatsApp Direct"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp</span>
+              </a>
             </div>
 
             {/* Social Links */}
@@ -131,8 +146,7 @@ export const Footer = () => {
                   const IconComponent = SOCIAL_ICON_MAP[link.platform];
                   if (!IconComponent) return null;
                   return (
-                    
-                    <a  key={link.platform}
+                    <a key={link.platform}
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
