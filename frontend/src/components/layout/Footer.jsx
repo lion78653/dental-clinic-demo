@@ -112,14 +112,14 @@ export const Footer = () => {
                 </p>
               </div>
               <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
-                <a href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`} data-testid="footer-phone" className="hover:text-white font-medium">
-                  {clinicInfo?.phone || "+00 00000 00000"}
-                </a>
-              </div>
-              <div className="flex items-center gap-2.5">
                 <Clock className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
                 <span>{schedule?.working_days?.length ? `${schedule.working_days[0]} - ${schedule.working_days[schedule.working_days.length - 1]}` : 'Mon - Sat'}: {schedule?.opening_time || '10:00 AM'} - {schedule?.closing_time || '08:00 PM'}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
+                <a href={`tel:${clinicInfo?.phone?.replace(/\s+/g, '')}`} data-testid="footer-phone" className="hover:text-white font-medium">
+                  Call
+                </a>
               </div>
             </div>
 
@@ -145,14 +145,16 @@ export const Footer = () => {
                   );
                 })}
               <a
+              
                 href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="footer-whatsapp"
-                className="w-8 h-8 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center justify-center text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors"
+                className="h-8 px-3 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center gap-1.5 text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors text-xs font-medium"
                 title="WhatsApp Direct"
               >
                 <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp</span>
               </a>
             </div>
           </div>
