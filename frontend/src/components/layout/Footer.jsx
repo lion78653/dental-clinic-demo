@@ -158,18 +158,6 @@ export const Footer = () => {
                     </a>
                   );
                 })}
-              <a
-              
-                href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="footer-whatsapp"
-                className="h-8 px-3 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center gap-1.5 text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors text-xs font-medium"
-                title="WhatsApp Direct"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>WhatsApp</span>
-              </a>
             </div>
           </div>
         </div>
