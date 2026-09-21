@@ -128,7 +128,7 @@ export const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="footer-whatsapp"
-                className="h-8 px-3 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center gap-1.5 text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors text-xs font-medium"
+                className="h-8 px-1 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center gap-1.5 text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors text-xs font-medium"
                 title="WhatsApp Direct"
               >
                 <MessageCircle className="w-4 h-4" />
