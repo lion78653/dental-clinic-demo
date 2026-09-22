@@ -121,18 +121,6 @@ export const Footer = () => {
                   Call
                 </a>
               </div>
-              <div className="flex items-center gap-2.5">
-                <MessageCircle className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
-                  <a
-                  href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="footer-whatsapp"
-                  className="hover:text-white font-medium"
-                >
-                  WhatsApp
-                </a>
-              </div>
             </div>
 
             {/* Social Links */}
@@ -156,6 +144,16 @@ export const Footer = () => {
                     </a>
                   );
                 })}
+                <a
+                href={`https://wa.me/${clinicInfo?.whatsapp || "910000000000"}?text=Hello,%20I%20would%20like%20to%20book%20an%20appointment.`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="footer-whatsapp"
+                className="w-8 h-8 rounded-lg bg-[#2E4238] border border-[#446153] flex items-center justify-center text-[#B8CCC2] hover:text-white hover:bg-[#4A6B5D] transition-colors"
+                title="WhatsApp"
+              >
+                <MessageCircle className="w-4 h-4" />
+              </a>
             </div>
           </div>
         </div>
