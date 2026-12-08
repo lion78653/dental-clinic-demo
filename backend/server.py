@@ -30,12 +30,6 @@ db = client[db_name]
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("tooth_room_api")
 
-import hashlib
-from urllib.parse import urlparse, unquote
-_u = urlparse(mongo_url)
-_pw = unquote(_u.password or '')
-logger.info(f"DEBUG mongo user={_u.username!r} host={_u.hostname!r} pw_len={len(_pw)} pw_fp={hashlib.sha256(_pw.encode()).hexdigest()[:6]}")
-
 JWT_SECRET = os.environ.get("JWT_SECRET", "change_this_to_a_strong_random_secret_before_production")
 JWT_ALGORITHM = "HS256"
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@yourclinic.com").lower()
