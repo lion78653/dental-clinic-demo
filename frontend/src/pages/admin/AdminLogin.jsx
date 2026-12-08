@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useClinic } from '../../context/ClinicContext';
-import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, Key } from 'lucide-react';
+import { Lock, Mail, ArrowRight } from 'lucide-react';
 
 export const AdminLogin = () => {
   const { clinicInfo } = useClinic();
@@ -26,11 +26,6 @@ export const AdminLogin = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemoPrefill = () => {
-    setEmail('admin@yourclinic.com');
-    setPassword('Admin@Clinic2026!');
   };
 
   return (
@@ -65,7 +60,7 @@ export const AdminLogin = () => {
                 type="email"
                 required
                 data-testid="admin-email-input"
-                placeholder="admin@yourclinic.com"
+                placeholder="Staff email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-[#FAF8F4] border border-[#D5CFBF] pl-10 pr-4 py-3 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#4A6B5D]"
@@ -107,20 +102,6 @@ export const AdminLogin = () => {
             )}
           </button>
         </form>
-
-        {/* Demo Fast Fill Pill */}
-        <div className="pt-4 border-t border-[#E8E4DA] text-center space-y-2">
-          <p className="text-[11px] text-[#6B7280]">Demo Presentation Convenience:</p>
-          <button
-            type="button"
-            data-testid="demo-prefill-btn"
-            onClick={handleDemoPrefill}
-            className="inline-flex items-center gap-1.5 bg-[#E8EFEA] hover:bg-[#D7E6DD] text-[#2F5243] px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-          >
-            <Key className="w-3.5 h-3.5" />
-            <span>Auto-fill Demo Admin Credentials</span>
-          </button>
-        </div>
 
         <div className="text-center">
           <Link to="/" className="text-xs text-[#6B7280] hover:text-[#1F2937] hover:underline">
