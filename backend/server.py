@@ -48,6 +48,27 @@ if len(ADMIN_PASSWORD) < 12 or ADMIN_PASSWORD == "Admin@Clinic2026!":
 
 app = FastAPI(title="Dental Clinic API", version="1.0.0")
 api_router = APIRouter(prefix="/api")
+# ---- Rate limiting (change the numbers here whenever you like) ----
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+
+LIMIT_LOGIN = "5/minute;30/hour"
+LIMIT_BOOKING = "20/hour"
+LIMIT_ENQUIRY = "5/hour"
+LIMIT_LOOKUP = "30/minute"
+LIMIT_SLOTS = "60/minute"
+MAX_UPCOMING_PER_PHONE = 5
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={"detail": "Too many requests. Please wait a few minutes and try again."},
+    )
 
 # Local image upload storage — serves saved files back at /uploads/<filename>
 UPLOAD_DIR = ROOT_DIR / "uploads"
@@ -311,7 +332,8 @@ def generate_slots_for_day(schedule: dict) -> List[str]:
 # ----------------- Auth Routes -----------------
 
 @api_router.post("/auth/login")
-async def login(payload: LoginRequest, response: Response):
+@limiter.limit(LIMIT_LOGIN)
+async def login(request: Request, payload: LoginRequest, response: Response):
     email = payload.email.lower().strip()
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
@@ -405,7 +427,8 @@ async def get_public_schedule():
     }
 
 @api_router.get("/appointments/available-slots")
-async def get_available_slots(date: Optional[str] = None, date_str: Optional[str] = None):
+@limiter.limit(LIMIT_SLOTS)
+async def get_available_slots(request: Request, date: Optional[str] = None, date_str: Optional[str] = None):
     chosen_date = date or date_str
     if not chosen_date:
         raise HTTPException(status_code=400, detail="Date parameter is required (e.g. ?date=YYYY-MM-DD)")
@@ -468,7 +491,8 @@ async def get_available_slots(date: Optional[str] = None, date_str: Optional[str
     }
 
 @api_router.post("/appointments")
-async def create_appointment(payload: AppointmentCreate):
+@limiter.limit(LIMIT_BOOKING)
+async def create_appointment(request: Request, payload: AppointmentCreate):
     # Validate required fields
     if not payload.patient_name.strip():
         raise HTTPException(status_code=400, detail="Patient full name is required")
@@ -500,6 +524,18 @@ async def create_appointment(payload: AppointmentCreate):
     all_valid_slots = generate_slots_for_day(schedule)
     if payload.appointment_time.strip() not in all_valid_slots:
         raise HTTPException(status_code=400, detail=f"The requested slot {payload.appointment_time} is outside clinic operating hours")
+
+    # Per-phone limit: one number can't hold too many upcoming appointments
+    upcoming_count = await db.appointments.count_documents({
+        "phone": payload.phone.strip(),
+        "status": {"$in": ["PENDING", "CONFIRMED", "RESCHEDULED"]},
+        "appointment_date": {"$gte": datetime.now(timezone.utc).date().isoformat()},
+    })
+    if upcoming_count >= MAX_UPCOMING_PER_PHONE:
+        raise HTTPException(
+            status_code=400,
+            detail="This phone number already has the maximum number of upcoming appointments. Please call the clinic for help.",
+        )
 
     # Check double booking (not cancelled)
     existing = await db.appointments.find_one({
@@ -545,7 +581,8 @@ async def create_appointment(payload: AppointmentCreate):
     }
 
 @api_router.get("/appointments/lookup/{reference_id}")
-async def lookup_appointment(reference_id: str):
+@limiter.limit(LIMIT_LOOKUP)
+async def lookup_appointment(request: Request, reference_id: str):
     not_found = HTTPException(status_code=404, detail="No appointment found with this reference ID.")
     ref_clean = reference_id.strip().upper()
     if not REF_PATTERN.match(ref_clean):
@@ -564,7 +601,8 @@ async def lookup_appointment(reference_id: str):
     }
 
 @api_router.post("/enquiries")
-async def create_enquiry(payload: ContactEnquiryCreate):
+@limiter.limit(LIMIT_ENQUIRY)
+async def create_enquiry(request: Request, payload: ContactEnquiryCreate):
     if not payload.name.strip():
         raise HTTPException(status_code=400, detail="Name is required")
     if not payload.phone.strip():
