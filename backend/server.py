@@ -30,10 +30,20 @@ db = client[db_name]
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("tooth_room_api")
 
-JWT_SECRET = os.environ.get("JWT_SECRET", "change_this_to_a_strong_random_secret_before_production")
+# Secrets must come from environment variables (no insecure fallbacks).
+# The server refuses to start if they are missing or weak.
 JWT_ALGORITHM = "HS256"
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@yourclinic.com").lower()
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Admin@Clinic2026!")
+try:
+    JWT_SECRET = os.environ["JWT_SECRET"]
+    ADMIN_EMAIL = os.environ["ADMIN_EMAIL"].lower().strip()
+    ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
+except KeyError as missing:
+    raise RuntimeError(f"Missing required environment variable: {missing}")
+
+if len(JWT_SECRET) < 32 or "change" in JWT_SECRET.lower() or "local_dev" in JWT_SECRET.lower():
+    raise RuntimeError("JWT_SECRET is weak. Use a random value of at least 32 characters.")
+if len(ADMIN_PASSWORD) < 12 or ADMIN_PASSWORD == "Admin@Clinic2026!":
+    raise RuntimeError("ADMIN_PASSWORD is weak. Use at least 12 characters and not the template default.")
 
 app = FastAPI(title="Dental Clinic API", version="1.0.0")
 api_router = APIRouter(prefix="/api")
