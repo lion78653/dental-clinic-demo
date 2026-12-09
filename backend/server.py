@@ -12,7 +12,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, Field, ConfigDict, EmailStr, field_validator
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime, timezone, timedelta
 import uuid
 import secrets
@@ -98,6 +98,15 @@ def _extract_ten_digits(v: str) -> str:
     digits = re.sub(r"\D", "", v or "")
     return digits[-10:] if len(digits) >= 10 else ""
 
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def validate_optional_email(v):
+    # Blank is allowed; anything else must look like an email address.
+    v = (v or "").strip()
+    if v and not EMAIL_PATTERN.match(v):
+        raise ValueError("Please enter a valid email address.")
+    return v
+
 def normalize_indian_phone(v: str) -> str:
     """Enforces exactly 10 digits and freezes the +91 (India) country code for display/tel: use."""
     digits = _extract_ten_digits(v)
@@ -171,8 +180,8 @@ def mask_name(name: str) -> str:
 # ----------------- Pydantic Models -----------------
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=128)
+    password: str = Field(max_length=128)
 
 class UserResponse(BaseModel):
     id: str
@@ -181,14 +190,19 @@ class UserResponse(BaseModel):
     role: str
 
 class AppointmentCreate(BaseModel):
-    patient_name: str
-    phone: str
-    email: Optional[str] = ""
-    patient_type: str = "new"  # "new" or "existing"
-    treatment: str
-    appointment_date: str  # YYYY-MM-DD
-    appointment_time: str  # e.g. "10:30 AM"
-    notes: Optional[str] = ""
+    patient_name: str = Field(max_length=100)
+    phone: str = Field(max_length=30)
+    email: Optional[str] = Field(default="", max_length=254)
+    patient_type: Literal["new", "existing"] = "new"
+    treatment: str = Field(max_length=150)
+    appointment_date: str = Field(max_length=10)  # YYYY-MM-DD
+    appointment_time: str = Field(max_length=20)  # e.g. "10:30 AM"
+    notes: Optional[str] = Field(default="", max_length=700)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v):
+        return validate_optional_email(v)
 
     @field_validator("phone")
     @classmethod
@@ -202,10 +216,15 @@ class AppointmentStatusUpdate(BaseModel):
     appointment_time: Optional[str] = None
 
 class ContactEnquiryCreate(BaseModel):
-    name: str
-    phone: str
-    email: Optional[str] = ""
-    message: str
+    name: str = Field(max_length=100)
+    phone: str = Field(max_length=30)
+    email: Optional[str] = Field(default="", max_length=254)
+    message: str = Field(max_length=2000)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v):
+        return validate_optional_email(v)
 
     @field_validator("phone")
     @classmethod
