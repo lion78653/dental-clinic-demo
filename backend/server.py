@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, ConfigDict, EmailStr, field_validator
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta
 import uuid
+import secrets
 import logging
 import bcrypt
 import jwt
@@ -134,11 +135,17 @@ async def get_current_user(request: Request) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid authentication token")
 
+REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no I, L, O, 0, 1 (look-alikes)
+REF_PATTERN = re.compile(r"^TR-[A-HJKMNP-Z2-9]{10}$")
+
 def generate_reference_id() -> str:
-    # Generates a clean human-readable reference like TR-2606-9482
-    unique_suffix = uuid.uuid4().hex[:4].upper()
-    now = datetime.now(timezone.utc)
-    return f"TR-{now.strftime('%y%m')}-{unique_suffix}"
+    # Random, unguessable reference like TR-K7M2QX9PA4
+    return "TR-" + "".join(secrets.choice(REF_ALPHABET) for _ in range(10))
+
+def mask_name(name: str) -> str:
+    # "Rahul Sharma" -> "Ra*** Sh***"
+    parts = (name or "").strip().split()
+    return " ".join((p[:2] if len(p) > 2 else p[:1]) + "***" for p in parts)
 
 # ----------------- Pydantic Models -----------------
 
@@ -539,11 +546,22 @@ async def create_appointment(payload: AppointmentCreate):
 
 @api_router.get("/appointments/lookup/{reference_id}")
 async def lookup_appointment(reference_id: str):
+    not_found = HTTPException(status_code=404, detail="No appointment found with this reference ID.")
     ref_clean = reference_id.strip().upper()
+    if not REF_PATTERN.match(ref_clean):
+        raise not_found
     app_doc = await db.appointments.find_one({"reference_id": ref_clean}, {"_id": 0})
     if not app_doc:
-        raise HTTPException(status_code=404, detail="No appointment found with this reference ID.")
-    return app_doc
+        raise not_found
+    # Public response: minimal on purpose. No phone, email, notes or admin notes.
+    return {
+        "reference_id": app_doc.get("reference_id"),
+        "status": app_doc.get("status"),
+        "treatment": app_doc.get("treatment"),
+        "appointment_date": app_doc.get("appointment_date"),
+        "appointment_time": app_doc.get("appointment_time"),
+        "patient_name": mask_name(app_doc.get("patient_name")),
+    }
 
 @api_router.post("/enquiries")
 async def create_enquiry(payload: ContactEnquiryCreate):
