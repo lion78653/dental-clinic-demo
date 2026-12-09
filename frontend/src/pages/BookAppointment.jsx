@@ -701,7 +701,7 @@ export const BookAppointment = () => {
       <div className="bg-[#FAF8F4] rounded-3xl p-6 sm:p-8 border border-[#E8E4DA] space-y-4" data-testid="reference-lookup-widget">
         <div className="space-y-1">
           <h2 className="font-serif text-lg font-bold text-[#1F2937]">Already Have an Appointment Reference?</h2>
-          <p className="text-xs text-[#6B7280]">Enter your Reference ID (e.g. TR-2608-XXXX) to check your real-time status.</p>
+          <p className="text-xs text-[#6B7280]">Enter your Reference ID (e.g. TR-XXXXXXXXXX) to check your real-time status.</p>
         </div>
 
         <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
