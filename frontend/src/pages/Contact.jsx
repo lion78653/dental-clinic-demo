@@ -39,7 +39,12 @@ export const Contact = () => {
       setEmail('');
       setMessage('');
     } catch (err) {
-      setErrorMessage(err.response?.data?.detail || 'Failed to send message. Please try again or call us.');
+      const detail = err.response?.data?.detail;
+setErrorMessage(
+  typeof detail === 'string' && detail
+    ? detail
+    : 'Failed to send message. Please check the details you entered, or call us.'
+);
     } finally {
       setSending(false);
     }
