@@ -8,12 +8,21 @@ load_dotenv(ROOT_DIR / '.env')
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, Field, ConfigDict, EmailStr, field_validator
 from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime, timezone, timedelta
+from validators import (
+    IST,
+    MAX_BOOKING_DAYS_AHEAD,
+    today_ist,
+    validate_optional_email,
+    normalize_indian_mobile,
+    validate_person_name,
+)
 import uuid
 import secrets
 import logging
@@ -70,6 +79,34 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
         content={"detail": "Too many requests. Please wait a few minutes and try again."},
     )
 
+    FIELD_LABELS = {
+    "patient_name": "Name", "name": "Name", "phone": "Mobile number",
+    "email": "Email", "notes": "Notes", "message": "Message",
+    "treatment": "Treatment", "patient_type": "Patient type",
+    "appointment_date": "Date", "appointment_time": "Time", "password": "Password",
+}
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    text = "Please check the information you entered and try again."
+    errors = exc.errors()
+    if errors:
+        first = errors[0]
+        loc = first.get("loc") or ()
+        field = str(loc[-1]) if loc else ""
+        label = FIELD_LABELS.get(field, field.replace("_", " ").capitalize() or "This field")
+        kind = first.get("type", "")
+        if kind == "value_error":
+            text = str(first.get("msg", "")).replace("Value error, ", "", 1) or text
+        elif kind == "string_too_long":
+            limit = (first.get("ctx") or {}).get("max_length")
+            text = f"{label} is too long (maximum {limit} characters)." if limit else f"{label} is too long."
+        elif kind == "missing":
+            text = f"{label} is required."
+        elif kind in ("literal_error", "enum"):
+            text = f"{label} has an invalid value."
+    return JSONResponse(status_code=422, content={"detail": text})
+
 # Local image upload storage — serves saved files back at /uploads/<filename>
 UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -97,15 +134,6 @@ app.add_middleware(
 def _extract_ten_digits(v: str) -> str:
     digits = re.sub(r"\D", "", v or "")
     return digits[-10:] if len(digits) >= 10 else ""
-
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-def validate_optional_email(v):
-    # Blank is allowed; anything else must look like an email address.
-    v = (v or "").strip()
-    if v and not EMAIL_PATTERN.match(v):
-        raise ValueError("Please enter a valid email address.")
-    return v
 
 def normalize_indian_phone(v: str) -> str:
     """Enforces exactly 10 digits and freezes the +91 (India) country code for display/tel: use."""
@@ -204,10 +232,15 @@ class AppointmentCreate(BaseModel):
     def validate_email(cls, v):
         return validate_optional_email(v)
 
+    @field_validator("patient_name")
+    @classmethod
+    def validate_name(cls, v):
+        return validate_person_name(v)
+
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_indian_phone(v)
+        return normalize_indian_mobile(v)
 
 class AppointmentStatusUpdate(BaseModel):
     status: str  # PENDING, CONFIRMED, COMPLETED, CANCELLED, RESCHEDULED
@@ -226,10 +259,15 @@ class ContactEnquiryCreate(BaseModel):
     def validate_email(cls, v):
         return validate_optional_email(v)
 
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v):
+        return validate_person_name(v)
+
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_indian_phone(v)
+        return normalize_indian_mobile(v)
 
 class ScheduleSettings(BaseModel):
     working_days: List[str] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
@@ -459,9 +497,11 @@ async def get_available_slots(request: Request, date: Optional[str] = None, date
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
     
     # Check if date is in past
-    today = datetime.now(timezone.utc).date()
+    today = today_ist()
     if req_date < today:
-        return {"date": chosen_date, "available_slots": [], "message": "Cannot book appointments in the past"}
+        return {"date": chosen_date, "available_slots": [], "slots": [], "message": "Cannot book appointments in the past"}
+    if req_date > today + timedelta(days=MAX_BOOKING_DAYS_AHEAD):
+        return {"date": chosen_date, "available_slots": [], "slots": [], "message": f"Appointments can be booked up to {MAX_BOOKING_DAYS_AHEAD} days ahead"}
     
     # Get schedule settings
     schedule = await db.schedule_settings.find_one({}, {"_id": 0})
@@ -491,14 +531,20 @@ async def get_available_slots(request: Request, date: Optional[str] = None, date
         bs["time"].strip() for bs in blocked_slots if bs.get("date") == chosen_date
     }
     
+    now_minutes = None
+    if req_date == today:
+        _now = datetime.now(IST)
+        now_minutes = _now.hour * 60 + _now.minute
+
     slots_result = []
     for slot in all_slots:
         is_booked = slot.strip() in booked_times
         is_blocked = slot.strip() in blocked_times_for_date
+        is_past = now_minutes is not None and time_to_minutes(slot) <= now_minutes
         slots_result.append({
             "time": slot,
-            "available": not (is_booked or is_blocked),
-            "reason": "Already Booked" if is_booked else ("Blocked by Clinic" if is_blocked else "Available")
+            "available": not (is_booked or is_blocked or is_past),
+            "reason": "Time Passed" if is_past else ("Already Booked" if is_booked else ("Blocked by Clinic" if is_blocked else "Available"))
         })
         
     return {
@@ -525,8 +571,11 @@ async def create_appointment(request: Request, payload: AppointmentCreate):
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid appointment date format")
         
-    if app_date < datetime.now(timezone.utc).date():
+    today = today_ist()
+    if app_date < today:
         raise HTTPException(status_code=400, detail="Appointment date cannot be in the past")
+    if app_date > today + timedelta(days=MAX_BOOKING_DAYS_AHEAD):
+        raise HTTPException(status_code=400, detail=f"Appointments can only be booked up to {MAX_BOOKING_DAYS_AHEAD} days in advance")
     
     # Validate against clinic schedule settings
     schedule = await db.schedule_settings.find_one({}, {"_id": 0})
@@ -548,13 +597,18 @@ async def create_appointment(request: Request, payload: AppointmentCreate):
     upcoming_count = await db.appointments.count_documents({
         "phone": payload.phone.strip(),
         "status": {"$in": ["PENDING", "CONFIRMED", "RESCHEDULED"]},
-        "appointment_date": {"$gte": datetime.now(timezone.utc).date().isoformat()},
+        "appointment_date": {"$gte": today.isoformat()},
     })
     if upcoming_count >= MAX_UPCOMING_PER_PHONE:
         raise HTTPException(
             status_code=400,
             detail="This phone number already has the maximum number of upcoming appointments. Please call the clinic for help.",
         )
+
+    if app_date == today:
+        now_ist = datetime.now(IST)
+        if time_to_minutes(payload.appointment_time) <= now_ist.hour * 60 + now_ist.minute:
+            raise HTTPException(status_code=400, detail="That time has already passed. Please choose a later slot today.")
 
     # Check double booking (not cancelled)
     existing = await db.appointments.find_one({
