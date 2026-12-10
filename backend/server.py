@@ -79,7 +79,7 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
         content={"detail": "Too many requests. Please wait a few minutes and try again."},
     )
 
-    FIELD_LABELS = {
+FIELD_LABELS = {
     "patient_name": "Name", "name": "Name", "phone": "Mobile number",
     "email": "Email", "notes": "Notes", "message": "Message",
     "treatment": "Treatment", "patient_type": "Patient type",
