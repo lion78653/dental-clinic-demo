@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useClinic } from '../context/ClinicContext';
 import { ValidatedInput } from '../components/ValidatedInput';
-import { validateName, validateMobile, validateEmail, validateMessage, cleanPastedPhone, LIMITS } from '../lib/validation';
+import { validateName, validateMobile, validateMobileStart, validateEmail, validateMessage, cleanPastedPhone, LIMITS } from '../lib/validation';
 import { MapPin, Phone, MessageCircle, Clock, Mail, CheckCircle2, Send, AlertCircle } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -214,6 +214,7 @@ setErrorMessage(
                     setPhone(cleanPastedPhone(e.clipboardData.getData('text')));
                   }}
                   validate={validateMobile}
+                  earlyValidate={validateMobileStart}
                   forceShow={submitted}
                 />
               </div>

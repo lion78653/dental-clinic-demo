@@ -5,13 +5,14 @@ const BASE = 'w-full bg-[#FAF8F4] border p-3 rounded-xl text-sm outline-none foc
 // A form box that shows a red message under itself once the visitor has left it,
 // keeps the message until the entry is valid, and re-checks on every keystroke after that.
 export const ValidatedInput = ({
-  id, label, value, onChange, validate, forceShow = false,
+  id, label, value, onChange, validate, earlyValidate, forceShow = false,
   as = 'input', type = 'text', rows = 4, placeholder, maxLength,
   inputMode, autoComplete, prefix, counter = false, onPaste, testId,
 }) => {
   const [touched, setTouched] = useState(false);
-  const error = validate ? validate(value) : '';
-  const showError = (touched || forceShow) && !!error;
+  const earlyError = earlyValidate ? earlyValidate(value) : '';
+  const error = earlyError || (validate ? validate(value) : '');
+  const showError = (touched || forceShow || !!earlyError) && !!error;
   const errId = `${id}-error`;
 
   const common = {

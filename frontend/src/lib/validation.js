@@ -23,10 +23,17 @@ export const validateName = (v) => {
 };
 
 // Expects digits only (the box already strips everything else)
+// Checked from the very first digit, while the visitor is still typing
+export const validateMobileStart = (digits) =>
+  digits && !'6789'.includes(digits[0])
+    ? 'Mobile numbers start with 6, 7, 8 or 9. Please check the number.'
+    : '';
+
 export const validateMobile = (digits) => {
   if (!digits) return 'Please enter your mobile number.';
+  const startError = validateMobileStart(digits);
+  if (startError) return startError;
   if (digits.length !== 10) return 'Please enter all 10 digits of your mobile number.';
-  if (!'6789'.includes(digits[0])) return 'Mobile numbers start with 6, 7, 8 or 9. Please check the number.';
   return '';
 };
 
