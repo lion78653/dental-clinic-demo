@@ -263,21 +263,6 @@ setErrorMessage(
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                  Message / Dental Question *
-                </label>
-                <textarea
-                  rows="4"
-                  required
-                  data-testid="enquiry-message-input"
-                  placeholder="How can we help you?"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#4A6B5D]"
-                ></textarea>
-              </div>
-
               <button
                 type="submit"
                 disabled={sending}

@@ -1,7 +1,7 @@
 // One place for every browser-side form rule.
 // Keep the wording identical to backend/validators.py.
 
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL_PATTERN = /^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$/;
 const NAME_ALLOWED = /^[\p{L}\p{M} .'’-]+$/u;
 
 export const LIMITS = { name: 100, email: 254, message: 2000, notes: 700 };

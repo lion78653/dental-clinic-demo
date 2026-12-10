@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
 MAX_BOOKING_DAYS_AHEAD = 90
 
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$")
 
 
 def today_ist():
