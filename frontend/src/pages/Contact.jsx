@@ -249,20 +249,6 @@ setErrorMessage(
                 forceShow={submitted}
               />
 
-              {/*<div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                  Email Address (Optional)
-                </label>
-                <input
-                  type="email"
-                  data-testid="enquiry-email-input"
-                  placeholder="e.g. aniket@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#4A6B5D]"
-                />
-              </div>*/}
-
               <button
                 type="submit"
                 disabled={sending}
