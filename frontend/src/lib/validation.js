@@ -1,0 +1,46 @@
+// One place for every browser-side form rule.
+// Keep the wording identical to backend/validators.py.
+
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const NAME_ALLOWED = /^[\p{L}\p{M} .'’-]+$/u;
+
+export const LIMITS = { name: 100, email: 254, message: 2000, notes: 700 };
+
+// Used when a phone number is pasted: "+91 98765 43210" or "098765 43210" -> "9876543210"
+export const cleanPastedPhone = (raw) => {
+  const digits = String(raw || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+};
+
+export const validateName = (v) => {
+  const s = String(v || '').replace(/\s+/g, ' ').trim();
+  if (!s) return 'Please enter your name.';
+  if (s.length < 2) return 'Please enter your full name (at least 2 letters).';
+  if (s.length > LIMITS.name) return 'Name is too long (maximum 100 characters).';
+  if (!/\p{L}/u.test(s)) return 'Please enter your full name using letters.';
+  if (!NAME_ALLOWED.test(s)) return "Name can only contain letters, spaces and . ' -";
+  return '';
+};
+
+// Expects digits only (the box already strips everything else)
+export const validateMobile = (digits) => {
+  if (!digits) return 'Please enter your mobile number.';
+  if (digits.length !== 10) return 'Please enter all 10 digits of your mobile number.';
+  if (!'6789'.includes(digits[0])) return 'Mobile numbers start with 6, 7, 8 or 9. Please check the number.';
+  return '';
+};
+
+export const validateEmail = (v, required = false) => {
+  const s = String(v || '').trim();
+  if (!s) return required ? 'Please enter your email address.' : '';
+  if (s.length > LIMITS.email) return 'Email is too long.';
+  if (!EMAIL_PATTERN.test(s)) return 'Please enter a valid email address.';
+  return '';
+};
+
+export const validateMessage = (v) => {
+  const s = String(v || '').trim();
+  if (!s) return 'Please write your question.';
+  if (s.length > LIMITS.message) return 'Message is too long (maximum 2000 characters).';
+  return '';
+};

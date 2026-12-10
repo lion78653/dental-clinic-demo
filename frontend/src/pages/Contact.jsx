@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useClinic } from '../context/ClinicContext';
+import { ValidatedInput } from '../components/ValidatedInput';
+import { validateName, validateMobile, validateEmail, validateMessage, cleanPastedPhone, LIMITS } from '../lib/validation';
 import { MapPin, Phone, MessageCircle, Clock, Mail, CheckCircle2, Send, AlertCircle } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -15,11 +17,15 @@ export const Contact = () => {
   const [sending, setSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [formKey, setFormKey] = useState(0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (phone.length !== 10) {
-      setErrorMessage('Please enter a valid 10-digit phone number.');
+    const formOk = !validateName(name) && !validateMobile(phone) && !validateEmail(email) && !validateMessage(message);
+    if (!formOk) {
+      setSubmitted(true);
+      setTimeout(() => document.querySelector('[data-testid="contact-enquiry-form"] [aria-invalid="true"]')?.focus(), 0);
       return;
     }
     setSending(true);
@@ -38,6 +44,8 @@ export const Contact = () => {
       setPhone('');
       setEmail('');
       setMessage('');
+      setSubmitted(false);
+      setFormKey((k) => k + 1);
     } catch (err) {
       const detail = err.response?.data?.detail;
 setErrorMessage(
@@ -176,45 +184,70 @@ setErrorMessage(
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4" data-testid="contact-enquiry-form">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                    Your Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    data-testid="enquiry-name-input"
-                    placeholder="e.g. Aniket Patel"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#4A6B5D]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                    Phone Number *
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-3 bg-[#EFECE4] border border-[#D5CFBF] rounded-xl text-sm font-bold text-[#4B5563] select-none">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      required
-                      data-testid="enquiry-phone-input"
-                      placeholder="98765 43210"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#4A6B5D]"
-                    />
-                  </div>
-                </div>
+            <form key={formKey} noValidate onSubmit={handleSubmit} className="space-y-4" data-testid="contact-enquiry-form">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ValidatedInput
+                  id="enquiry-name"
+                  testId="enquiry-name-input"
+                  label="Your Name *"
+                  placeholder="e.g. Aniket Patel"
+                  autoComplete="name"
+                  maxLength={LIMITS.name}
+                  value={name}
+                  onChange={setName}
+                  validate={validateName}
+                  forceShow={submitted}
+                />
+                <ValidatedInput
+                  id="enquiry-phone"
+                  testId="enquiry-phone-input"
+                  label="Phone Number *"
+                  prefix="+91"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="98765 43210"
+                  maxLength={10}
+                  value={phone}
+                  onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, 10))}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    setPhone(cleanPastedPhone(e.clipboardData.getData('text')));
+                  }}
+                  validate={validateMobile}
+                  forceShow={submitted}
+                />
               </div>
+
+              <ValidatedInput
+                id="enquiry-email"
+                testId="enquiry-email-input"
+                label="Email Address (Optional)"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="e.g. aniket@example.com"
+                maxLength={LIMITS.email}
+                value={email}
+                onChange={setEmail}
+                validate={(v) => validateEmail(v)}
+                forceShow={submitted}
+              />
+
+              <ValidatedInput
+                id="enquiry-message"
+                testId="enquiry-message-input"
+                as="textarea"
+                rows={4}
+                label="Message / Dental Question *"
+                placeholder="How can we help you?"
+                maxLength={LIMITS.message}
+                counter
+                value={message}
+                onChange={setMessage}
+                validate={validateMessage}
+                forceShow={submitted}
+              />
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
