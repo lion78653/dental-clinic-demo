@@ -46,7 +46,7 @@ export const ValidatedInput = ({
         </div>
       ) : field}
       {showError && (
-        <p id={errId} role="alert" className="text-xs text-red-600">{error}</p>
+        <p id={errId} role="alert" className="text-sm text-red-600">{error}</p>
       )}
       {counter && maxLength ? (
         <p className="text-xs text-[#6B7280] text-right">{String(value || '').length}/{maxLength}</p>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useClinic } from '../context/ClinicContext';
 import { ValidatedInput } from '../components/ValidatedInput';
@@ -19,13 +19,26 @@ export const Contact = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+
+  // After a failed Send, scroll to the first field with a red message and focus it
+  useEffect(() => {
+    if (attempt === 0) return;
+    const el = document.querySelector('[data-testid="contact-enquiry-form"] [aria-invalid="true"]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
+    }
+  }, [attempt]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const formOk = !validateName(name) && !validateMobile(phone) && !validateEmail(email) && !validateMessage(message);
     if (!formOk) {
       setSubmitted(true);
-      setTimeout(() => document.querySelector('[data-testid="contact-enquiry-form"] [aria-invalid="true"]')?.focus(), 0);
+      setErrorMessage('');
+      setSentSuccess(false);
+      setAttempt((a) => a + 1);
       return;
     }
     setSending(true);
@@ -170,20 +183,6 @@ setErrorMessage(
               </p>
             </div>
 
-            {sentSuccess && (
-              <div className="p-4 rounded-xl bg-[#E8EFEA] border border-[#C6DDD1] text-[#2F5243] text-xs flex items-center gap-2" data-testid="enquiry-success-msg">
-                <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                <span>Thank you! Your enquiry has been sent to the clinic staff.</span>
-              </div>
-            )}
-
-            {errorMessage && (
-              <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center gap-2" data-testid="enquiry-error-msg">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
             <form key={formKey} noValidate onSubmit={handleSubmit} className="space-y-4" data-testid="contact-enquiry-form">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <ValidatedInput
@@ -248,6 +247,28 @@ setErrorMessage(
                 validate={validateMessage}
                 forceShow={submitted}
               />
+
+              {sentSuccess && (
+                <div
+                  role="status"
+                  className="p-4 sm:p-5 rounded-xl bg-[#E8EFEA] border border-[#C6DDD1] text-[#2F5243] text-sm sm:text-base flex items-center gap-3"
+                  data-testid="enquiry-success-msg"
+                >
+                  <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
+                  <span>Thank you! Your enquiry has been sent to the clinic staff.</span>
+                </div>
+              )}
+
+              {errorMessage && (
+                <div
+                  role="alert"
+                  className="p-4 sm:p-5 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-sm sm:text-base flex items-center gap-3"
+                  data-testid="enquiry-error-msg"
+                >
+                  <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
 
               <button
                 type="submit"
