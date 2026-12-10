@@ -89,22 +89,27 @@ FIELD_LABELS = {
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
     text = "Please check the information you entered and try again."
-    errors = exc.errors()
-    if errors:
-        first = errors[0]
-        loc = first.get("loc") or ()
-        field = str(loc[-1]) if loc else ""
-        label = FIELD_LABELS.get(field, field.replace("_", " ").capitalize() or "This field")
-        kind = first.get("type", "")
-        if kind == "value_error":
-            text = str(first.get("msg", "")).replace("Value error, ", "", 1) or text
-        elif kind == "string_too_long":
-            limit = (first.get("ctx") or {}).get("max_length")
-            text = f"{label} is too long (maximum {limit} characters)." if limit else f"{label} is too long."
-        elif kind == "missing":
-            text = f"{label} is required."
-        elif kind in ("literal_error", "enum"):
-            text = f"{label} has an invalid value."
+    try:
+        errors = exc.errors()
+        if errors:
+            first = errors[0]
+            loc = first.get("loc") or ()
+            field = str(loc[-1]) if loc else ""
+            label = FIELD_LABELS.get(field) or field.replace("_", " ").capitalize() or "This field"
+            kind = first.get("type", "")
+            if kind == "value_error":
+                msg = str(first.get("msg", "")).replace("Value error, ", "", 1)
+                if msg:
+                    text = msg
+            elif kind == "string_too_long":
+                limit = (first.get("ctx") or {}).get("max_length")
+                text = f"{label} is too long (maximum {limit} characters)." if limit else f"{label} is too long."
+            elif kind == "missing":
+                text = f"{label} is required."
+            elif kind in ("literal_error", "enum"):
+                text = f"{label} has an invalid value."
+    except Exception:
+        logging.getLogger("tooth_room_api").exception("Validation error handler failed")
     return JSONResponse(status_code=422, content={"detail": text})
 
 # Local image upload storage — serves saved files back at /uploads/<filename>
