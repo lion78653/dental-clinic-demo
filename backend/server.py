@@ -230,7 +230,7 @@ class AppointmentCreate(BaseModel):
     treatment: str = Field(max_length=150)
     appointment_date: str = Field(max_length=10)  # YYYY-MM-DD
     appointment_time: str = Field(max_length=20)  # e.g. "10:30 AM"
-    notes: Optional[str] = Field(default="", max_length=1000)
+    notes: Optional[str] = Field(default="", max_length=150)
 
     @field_validator("email")
     @classmethod
@@ -257,7 +257,7 @@ class ContactEnquiryCreate(BaseModel):
     name: str = Field(max_length=100)
     phone: str = Field(max_length=30)
     email: Optional[str] = Field(default="", max_length=254)
-    message: str = Field(max_length=2000)
+    message: str = Field(max_length=300)
 
     @field_validator("email")
     @classmethod

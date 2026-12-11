@@ -4,7 +4,7 @@
 const EMAIL_PATTERN = /^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$/;
 const NAME_ALLOWED = /^[\p{L}\p{M} .'’-]+$/u;
 
-export const LIMITS = { name: 100, email: 254, message: 2000, notes: 1000 };
+export const LIMITS = { name: 100, email: 254, message: 300, notes: 150 };
 
 // Used when a phone number is pasted: "+91 98765 43210" or "098765 43210" -> "9876543210"
 export const cleanPastedPhone = (raw) => {
