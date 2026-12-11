@@ -4,7 +4,7 @@
 const EMAIL_PATTERN = /^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$/;
 const NAME_ALLOWED = /^[\p{L}\p{M} .'’-]+$/u;
 
-export const LIMITS = { name: 100, email: 254, message: 2000, notes: 700 };
+export const LIMITS = { name: 100, email: 254, message: 2000, notes: 1000 };
 
 // Used when a phone number is pasted: "+91 98765 43210" or "098765 43210" -> "9876543210"
 export const cleanPastedPhone = (raw) => {
@@ -49,5 +49,17 @@ export const validateMessage = (v) => {
   const s = String(v || '').trim();
   if (!s) return 'Please write your question.';
   if (s.length > LIMITS.message) return 'Message is too long (maximum 2000 characters).';
+  return '';
+};
+
+export const validateNotes = (v) =>
+  String(v || '').length > LIMITS.notes ? 'Notes are too long (maximum 1000 characters).' : '';
+
+// Reference IDs from the server look like TR-K7M2QX9PA4 (TR- plus 10 characters, no I, L, O, 0 or 1)
+const REF_PATTERN = /^TR-[A-HJKMNP-Z2-9]{10}$/;
+export const validateReference = (v) => {
+  const s = String(v || '').trim().toUpperCase();
+  if (!s) return 'Please enter your Reference ID.';
+  if (!REF_PATTERN.test(s)) return 'Reference IDs look like TR-K7M2QX9PA4 (TR- and 10 letters or numbers).';
   return '';
 };

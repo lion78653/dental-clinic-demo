@@ -7,7 +7,7 @@ const BASE = 'w-full bg-[#FAF8F4] border p-3 rounded-xl text-sm outline-none foc
 export const ValidatedInput = ({
   id, label, value, onChange, validate, earlyValidate, forceShow = false,
   as = 'input', type = 'text', rows = 4, placeholder, maxLength,
-  inputMode, autoComplete, prefix, counter = false, onPaste, testId,
+  inputMode, autoComplete, prefix, counter = false,   onPaste, testId, hideLabel = false, inputClassName = '',
 }) => {
   const [touched, setTouched] = useState(false);
   const earlyError = earlyValidate ? earlyValidate(value) : '';
@@ -26,7 +26,7 @@ export const ValidatedInput = ({
     'data-testid': testId,
     'aria-invalid': showError ? 'true' : 'false',
     'aria-describedby': showError ? errId : undefined,
-    className: `${BASE} ${showError ? 'border-red-400 focus:ring-red-300' : 'border-[#D5CFBF] focus:ring-[#4A6B5D]'}`,
+    className: `${BASE} ${showError ? 'border-red-400 focus:ring-red-300' : 'border-[#D5CFBF] focus:ring-[#4A6B5D]'} ${inputClassName}`,
   };
 
   const field = as === 'textarea'
@@ -35,7 +35,7 @@ export const ValidatedInput = ({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block text-xs font-bold uppercase tracking-wider text-[#374151]'}>
         {label}
       </label>
       {prefix ? (

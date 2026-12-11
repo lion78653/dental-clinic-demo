@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useClinic } from '../context/ClinicContext';
+import { ValidatedInput } from '../components/ValidatedInput';
+import { validateName, validateMobile, validateMobileStart, validateEmail, validateNotes, validateReference, cleanPastedPhone, LIMITS } from '../lib/validation';
 import { 
   Calendar, Clock, CheckCircle2, User, Phone, Mail, FileText, 
   ArrowRight, ArrowLeft, Search, AlertCircle, Sparkles, MessageCircle, Copy, Check
@@ -9,6 +11,11 @@ import {
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
+const MAX_DAYS_AHEAD = 90; // keep equal to MAX_BOOKING_DAYS_AHEAD on the server
+const toLocalDateStr = (d) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 export const BookAppointment = () => {
   const [searchParams] = useSearchParams();
@@ -38,6 +45,10 @@ export const BookAppointment = () => {
   const [bookingResult, setBookingResult] = useState(null);
   const [submitError, setSubmitError] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
+  const [submitted3, setSubmitted3] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const wizardTopRef = useRef(null);
+  const prevStep = useRef(1);
 
   // Reference Lookup Widget State
   const [lookupRef, setLookupRef] = useState('');
@@ -53,7 +64,7 @@ export const BookAppointment = () => {
     const today = new Date();
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-    const dateStr = tomorrow.toISOString().split('T')[0];
+    const dateStr = toLocalDateStr(tomorrow);
     setSelectedDate(dateStr);
   }, [preSelectedTreatment]);
 
@@ -67,7 +78,7 @@ export const BookAppointment = () => {
       try {
         const res = await axios.get(`${API}/appointments/available-slots?date=${selectedDate}`);
         setSlotsData(res.data);
-        if (res.data.available_count === 0 && res.data.message) {
+        if (res.data.message && !(res.data.slots || []).some((s) => s.available)) {
           setSlotError(res.data.message);
         }
       } catch (err) {
@@ -78,6 +89,24 @@ export const BookAppointment = () => {
     };
     fetchSlots();
   }, [selectedDate]);
+
+  // Scroll to the first wrong field after a failed "Review Request"
+  useEffect(() => {
+    if (attempt === 0) return;
+    const el = document.querySelector('[data-testid="booking-step-3"] [aria-invalid="true"]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
+    }
+  }, [attempt]);
+
+  // Whenever the step changes, bring the top of the booking card into view
+  useEffect(() => {
+    if (prevStep.current !== step) {
+      wizardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    prevStep.current = step;
+  }, [step]);
 
   const handleNextToDetails = () => {
     if (!treatment) {
@@ -92,14 +121,15 @@ export const BookAppointment = () => {
   };
 
   const handleNextToReview = () => {
-    if (!patientName.trim()) {
-      alert('Please enter patient full name.');
+    const detailsOk =
+      !validateName(patientName) && !validateMobile(phone) &&
+      !validateEmail(email) && !validateNotes(notes);
+    if (!detailsOk) {
+      setSubmitted3(true);
+      setAttempt((a) => a + 1);
       return;
     }
-    if (!phone.trim() || phone.trim().length < 8) {
-      alert('Please enter a valid phone number.');
-      return;
-    }
+    setSubmitted3(false);
     setStep(4);
   };
 
@@ -138,6 +168,11 @@ export const BookAppointment = () => {
   const handleLookup = async (e) => {
     e.preventDefault();
     if (!lookupRef.trim()) return;
+    if (validateReference(lookupRef)) {
+      setLookupError('Please enter a valid Reference ID, like TR-K7M2QX9PA4.');
+      setLookupResult(null);
+      return;
+    }
     setLookingUp(true);
     setLookupError('');
     setLookupResult(null);
@@ -158,7 +193,8 @@ export const BookAppointment = () => {
   };
 
   // Min selectable date = today
-  const minDateStr = new Date().toISOString().split('T')[0];
+  const minDateStr = toLocalDateStr(new Date());
+  const maxDateStr = toLocalDateStr(new Date(Date.now() + MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000));
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12" data-testid="booking-page-container">
@@ -204,7 +240,7 @@ export const BookAppointment = () => {
       )}
 
       {/* MAIN STEP CARD */}
-      <div className="bg-white rounded-3xl p-6 sm:p-10 border border-[#E8E4DA] shadow-sm">
+      <div ref={wizardTopRef} className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-10 border border-[#E8E4DA] shadow-sm">
 
         {/* STEP 1: Select Treatment / Reason */}
         {step === 1 && (
@@ -271,6 +307,7 @@ export const BookAppointment = () => {
               <input
                 type="date"
                 min={minDateStr}
+                max={maxDateStr}
                 data-testid="booking-date-input"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
@@ -297,8 +334,8 @@ export const BookAppointment = () => {
                   <p className="text-xs text-[#6B7280] mt-2">Checking clinic slot availability...</p>
                 </div>
               ) : slotError ? (
-                <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center gap-2" data-testid="slot-error-msg">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <div role="alert" className="p-4 sm:p-5 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-sm sm:text-base flex items-center gap-3" data-testid="slot-error-msg">
+                  <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
                   <span>{slotError}</span>
                 </div>
               ) : (
@@ -399,75 +436,70 @@ export const BookAppointment = () => {
                 </div>
               </div>
 
-              {/* Patient Name */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                  Patient Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  data-testid="patient-name-input"
-                  placeholder="e.g. Rahul Sharma"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm text-[#1F2937] focus:ring-2 focus:ring-[#4A6B5D] outline-none"
+              <ValidatedInput
+                id="booking-name"
+                testId="patient-name-input"
+                label="Patient Full Name *"
+                placeholder="e.g. Rahul Sharma"
+                autoComplete="name"
+                maxLength={LIMITS.name}
+                value={patientName}
+                onChange={setPatientName}
+                validate={validateName}
+                forceShow={submitted3}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ValidatedInput
+                  id="booking-phone"
+                  testId="patient-phone-input"
+                  label="Mobile Number * (For Confirmation)"
+                  prefix="+91"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="98765 43210"
+                  maxLength={10}
+                  value={phone}
+                  onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, 10))}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    setPhone(cleanPastedPhone(e.clipboardData.getData('text')));
+                  }}
+                  validate={validateMobile}
+                  earlyValidate={validateMobileStart}
+                  forceShow={submitted3}
+                />
+                <ValidatedInput
+                  id="booking-email"
+                  testId="patient-email-input"
+                  label="Email Address (Optional)"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="e.g. rahul@example.com"
+                  maxLength={LIMITS.email}
+                  value={email}
+                  onChange={setEmail}
+                  validate={(v) => validateEmail(v)}
+                  forceShow={submitted3}
                 />
               </div>
 
-              {/* Mobile Phone */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                    Mobile Number * (For Confirmation)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-3 bg-[#EFECE4] border border-[#D5CFBF] rounded-xl text-sm font-bold text-[#4B5563] select-none">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      required
-                      data-testid="patient-phone-input"
-                      placeholder="98765 43210"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm text-[#1F2937] focus:ring-2 focus:ring-[#4A6B5D] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                    Email Address (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    data-testid="patient-email-input"
-                    placeholder="e.g. rahul@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm text-[#1F2937] focus:ring-2 focus:ring-[#4A6B5D] outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Optional Notes */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                  Notes / Symptoms / Reason for Visit (Optional)
-                </label>
-                <textarea
-                  rows="3"
-                  data-testid="patient-notes-input"
-                  placeholder="e.g. Experiencing mild sensitivity on lower right molar..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-sm text-[#1F2937] focus:ring-2 focus:ring-[#4A6B5D] outline-none"
-                ></textarea>
-              </div>
+              <ValidatedInput
+                id="booking-notes"
+                testId="patient-notes-input"
+                as="textarea"
+                rows={3}
+                label="Notes / Symptoms / Reason for Visit (Optional)"
+                placeholder="e.g. Experiencing mild sensitivity on lower right molar..."
+                maxLength={LIMITS.notes}
+                counter
+                value={notes}
+                onChange={setNotes}
+                validate={validateNotes}
+                forceShow={submitted3}
+              />
             </div>
 
             {/* Actions */}
@@ -504,13 +536,6 @@ export const BookAppointment = () => {
                 Please verify your appointment details before submitting.
               </p>
             </div>
-
-            {submitError && (
-              <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center gap-2" data-testid="booking-submit-error">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{submitError}</span>
-              </div>
-            )}
 
             <div className="bg-[#FAF8F4] rounded-2xl p-6 border border-[#E8E4DA] space-y-4 text-sm text-[#374151]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-[#E8E4DA]">
@@ -568,6 +593,17 @@ export const BookAppointment = () => {
                 Upon submission, your appointment request will be marked as <strong>PENDING</strong> awaiting direct clinic confirmation. Our clinic staff will review and confirm your reserved time.
               </p>
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="p-4 sm:p-5 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-sm sm:text-base flex items-center gap-3"
+                data-testid="booking-submit-error"
+              >
+                <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
 
             {/* Actions */}
             <div className="pt-6 border-t border-[#E8E4DA] flex items-center justify-between">
@@ -704,20 +740,26 @@ export const BookAppointment = () => {
           <p className="text-xs text-[#6B7280]">Enter your Reference ID (e.g. TR-XXXXXXXXXX) to check your real-time status.</p>
         </div>
 
-        <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="text"
-            data-testid="lookup-ref-input"
-            placeholder="Enter Reference ID..."
-            value={lookupRef}
-            onChange={(e) => setLookupRef(e.target.value)}
-            className="flex-1 bg-white border border-[#D5CFBF] px-4 py-2.5 rounded-xl text-sm uppercase tracking-wider font-mono outline-none focus:ring-2 focus:ring-[#4A6B5D]"
-          />
+          <form onSubmit={handleLookup} noValidate className="flex flex-col sm:flex-row sm:items-start gap-3">
+                    <div className="flex-1">
+            <ValidatedInput
+              id="lookup-ref"
+              testId="lookup-ref-input"
+              label="Reference ID"
+              hideLabel
+              placeholder="Enter Reference ID..."
+              maxLength={13}
+              inputClassName="uppercase tracking-wider font-mono"
+              value={lookupRef}
+              onChange={(v) => setLookupRef(v.toUpperCase().replace(/\s/g, ''))}
+              validate={validateReference}
+            />
+          </div>
           <button
             type="submit"
             disabled={lookingUp || !lookupRef.trim()}
             data-testid="lookup-submit-btn"
-            className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-6 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2"
+            className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-6 py-3 rounded-xl font-semibold text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2"
           >
             {lookingUp ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <Search className="w-4 h-4" />}
             <span>Lookup Status</span>
@@ -725,7 +767,7 @@ export const BookAppointment = () => {
         </form>
 
         {lookupError && (
-          <p className="text-xs text-[#991B1B] bg-[#FEF2F2] p-3 rounded-xl border border-[#FCA5A5]" data-testid="lookup-error-msg">
+          <p role="alert" className="text-sm sm:text-base text-[#991B1B] bg-[#FEF2F2] p-4 sm:p-5 rounded-xl border border-[#FCA5A5]" data-testid="lookup-error-msg">
             {lookupError}
           </p>
         )}

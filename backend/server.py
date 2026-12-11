@@ -230,7 +230,7 @@ class AppointmentCreate(BaseModel):
     treatment: str = Field(max_length=150)
     appointment_date: str = Field(max_length=10)  # YYYY-MM-DD
     appointment_time: str = Field(max_length=20)  # e.g. "10:30 AM"
-    notes: Optional[str] = Field(default="", max_length=700)
+    notes: Optional[str] = Field(default="", max_length=1000)
 
     @field_validator("email")
     @classmethod
