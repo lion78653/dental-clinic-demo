@@ -45,6 +45,7 @@ export const BookAppointment = () => {
   const [bookingResult, setBookingResult] = useState(null);
   const [submitError, setSubmitError] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
+  const [slotsRefresh, setSlotsRefresh] = useState(0);
   const [submitted3, setSubmitted3] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const wizardTopRef = useRef(null);
@@ -88,7 +89,7 @@ export const BookAppointment = () => {
       }
     };
     fetchSlots();
-  }, [selectedDate]);
+  }, [selectedDate, slotsRefresh]);
 
   // Scroll to the first wrong field after a failed "Review Request"
   useEffect(() => {
@@ -717,9 +718,18 @@ export const BookAppointment = () => {
 
               <button
                 onClick={() => {
-                  setStep(1);
+                  setPatientName('');
+                  setPhone('');
+                  setEmail('');
+                  setNotes('');
+                  setPatientType('new');
+                  setSubmitError('');
+                  setSubmitted3(false);
                   setSelectedTime('');
                   setBookingResult(null);
+                  setSlotsData(null);
+                  setSlotsRefresh((n) => n + 1); // forces a fresh slot list for the same date
+                  setStep(1);
                 }}
                 data-testid="book-another-btn"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#FAF8F4] border border-[#D5CFBF] hover:bg-[#EFECE4] text-[#1F2937] px-6 py-3.5 rounded-xl font-semibold text-xs sm:text-sm transition-all"
