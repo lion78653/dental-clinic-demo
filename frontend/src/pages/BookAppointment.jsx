@@ -46,6 +46,7 @@ export const BookAppointment = () => {
   const [submitError, setSubmitError] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
   const [slotsRefresh, setSlotsRefresh] = useState(0);
+  const [lookupShowFormat, setLookupShowFormat] = useState(false);
   const [submitted3, setSubmitted3] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const wizardTopRef = useRef(null);
@@ -104,6 +105,7 @@ export const BookAppointment = () => {
   // Whenever the step changes, bring the top of the booking card into view
   useEffect(() => {
     if (prevStep.current !== step) {
+      setLookupError('');
       wizardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     prevStep.current = step;
@@ -168,12 +170,13 @@ export const BookAppointment = () => {
 
   const handleLookup = async (e) => {
     e.preventDefault();
-    if (!lookupRef.trim()) return;
     if (validateReference(lookupRef)) {
-      setLookupError('Please enter a valid Reference ID, like TR-K7M2QX9PA4.');
+      setLookupShowFormat(true); // reveal the red line under the box, no red box
+      setLookupError('');
       setLookupResult(null);
       return;
     }
+    setLookupShowFormat(false);
     setLookingUp(true);
     setLookupError('');
     setLookupResult(null);
@@ -761,8 +764,12 @@ export const BookAppointment = () => {
               maxLength={13}
               inputClassName="uppercase tracking-wider font-mono"
               value={lookupRef}
-              onChange={(v) => setLookupRef(v.toUpperCase().replace(/\s/g, ''))}
+              onChange={(v) => {
+                setLookupRef(v.toUpperCase().replace(/\s/g, ''));
+                setLookupError('');
+              }}
               validate={validateReference}
+              forceShow={lookupShowFormat}
             />
           </div>
           <button

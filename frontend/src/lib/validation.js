@@ -48,15 +48,15 @@ export const validateEmail = (v, required = false) => {
 export const validateMessage = (v) => {
   const s = String(v || '').trim();
   if (!s) return 'Please write your question.';
-  if (s.length > LIMITS.message) return 'Message is too long (maximum 2000 characters).';
+  if (s.length > LIMITS.message) return `Message is too long (maximum ${LIMITS.message} characters).`;
   return '';
 };
 
 export const validateNotes = (v) =>
-  String(v || '').length > LIMITS.notes ? 'Notes are too long (maximum 1000 characters).' : '';
+  String(v || '').length > LIMITS.notes ? `Notes are too long (maximum ${LIMITS.notes} characters).` : '';
 
 // Reference IDs from the server look like TR-K7M2QX9PA4 (TR- plus 10 characters, no I, L, O, 0 or 1)
-const REF_PATTERN = /^TR-[A-HJKMNP-Z2-9]{10}$/;
+const REF_PATTERN = /^TR-[A-Z0-9]{10}$/; // shape only; the server decides whether the code exists
 export const validateReference = (v) => {
   const s = String(v || '').trim().toUpperCase();
   if (!s) return 'Please enter your Reference ID.';
