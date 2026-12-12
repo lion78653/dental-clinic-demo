@@ -203,7 +203,8 @@ export const AdminDashboard = () => {
       showSuccess('Schedule configuration saved! Public booking slots updated.');
       refreshClinicData();
     } catch (err) {
-      showError('Failed to update schedule');
+      const detail = err.response?.data?.detail;
+      showError(typeof detail === 'string' && detail ? detail : 'Failed to update schedule');
     } finally {
       setSavingSchedule(false);
     }

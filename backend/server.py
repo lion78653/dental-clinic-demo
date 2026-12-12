@@ -22,6 +22,7 @@ from validators import (
     validate_optional_email,
     normalize_indian_mobile,
     validate_person_name,
+    validate_schedule,
 )
 import uuid
 import secrets
@@ -364,7 +365,12 @@ def time_to_minutes(time_str: str) -> int:
 def generate_slots_for_day(schedule: dict) -> List[str]:
     start_min = time_to_minutes(schedule.get("opening_time", "10:00 AM"))
     end_min = time_to_minutes(schedule.get("closing_time", "08:00 PM"))
-    duration = schedule.get("slot_duration_minutes", 30)
+    try:
+        duration = int(schedule.get("slot_duration_minutes") or 30)
+    except (TypeError, ValueError):
+        duration = 30
+    if duration < 5:
+        duration = 30  # safety net: a bad stored value can never make this loop run forever
     
     breaks = []
     for bp in schedule.get("break_periods", []):
@@ -808,6 +814,10 @@ async def get_admin_schedule(user: dict = Depends(get_current_user)):
 @api_router.put("/admin/schedule")
 async def update_admin_schedule(payload: ScheduleSettings, user: dict = Depends(get_current_user)):
     data = payload.model_dump()
+    try:
+        data = validate_schedule(data)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     data["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.schedule_settings.update_one({}, {"$set": data}, upsert=True)
     return {"success": True, "schedule": data}
