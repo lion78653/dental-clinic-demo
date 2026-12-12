@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { useClinic } from '../../context/ClinicContext';
+import { validateScheduleForm } from '../../lib/validation';
 import { 
   Calendar, Clock, CheckCircle2, XCircle, AlertCircle, RefreshCw, 
   Search, Filter, LogOut, Settings, LayoutDashboard, Image as ImageIcon,
@@ -14,6 +15,8 @@ const API = `${BACKEND_URL}/api`;
 
 // Strips any formatting/country code and returns just the last 10 digits, for pre-filling phone/WhatsApp inputs
 const extractTenDigits = (value) => String(value || '').replace(/\D/g, '').slice(-10);
+const FieldError = ({ id, message }) =>
+  message ? <p id={id} role="alert" className="text-sm text-red-600">{message}</p> : null;
 
 export const AdminDashboard = () => {
   const { user, logout, loading: authLoading } = useAuth();
@@ -195,8 +198,28 @@ export const AdminDashboard = () => {
   };
 
   // Save Schedule Settings
+    const [scheduleSubmitError, setScheduleSubmitError] = useState('');
+  const [scheduleAttempt, setScheduleAttempt] = useState(0);
+  const scheduleErrors = validateScheduleForm(scheduleData);
+
+  // A new edit clears any old server message
+  useEffect(() => {
+    setScheduleSubmitError('');
+  }, [scheduleData]);
+
+  // After a blocked Save, scroll to the first red line
+  useEffect(() => {
+    if (scheduleAttempt === 0) return;
+    const el = document.querySelector('[data-testid="schedule-form"] [role="alert"]');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [scheduleAttempt]);
+
   const handleSaveSchedule = async (e) => {
     e.preventDefault();
+    if (Object.keys(scheduleErrors).length > 0) {
+      setScheduleAttempt((a) => a + 1);
+      return;
+    }
     setSavingSchedule(true);
     try {
       await axios.put(`${API}/admin/schedule`, scheduleData);
@@ -204,7 +227,9 @@ export const AdminDashboard = () => {
       refreshClinicData();
     } catch (err) {
       const detail = err.response?.data?.detail;
-      showError(typeof detail === 'string' && detail ? detail : 'Failed to update schedule');
+      setScheduleSubmitError(
+        typeof detail === 'string' && detail ? detail : 'Failed to update schedule. Please try again.'
+      );
     } finally {
       setSavingSchedule(false);
     }
@@ -1184,14 +1209,14 @@ export const AdminDashboard = () => {
               </p>
             </div>
 
-            <form onSubmit={handleSaveSchedule} className="space-y-6">
+            <form onSubmit={handleSaveSchedule} className="space-y-6" data-testid="schedule-form">
               
               {/* Working Days */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
                   Operating Days
                 </label>
-                <div className="flex flex-wrap gap-2">
+                <div className={`flex flex-wrap gap-2 ${scheduleErrors.days ? 'p-2 rounded-xl border border-red-400' : ''}`}>
                   {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
                     const isChecked = scheduleData.working_days?.includes(day);
                     return (
@@ -1215,6 +1240,7 @@ export const AdminDashboard = () => {
                     );
                   })}
                 </div>
+                <FieldError id="schedule-days-error" message={scheduleErrors.days} />
               </div>
 
               {/* Hours & Duration */}
@@ -1239,12 +1265,14 @@ export const AdminDashboard = () => {
                     data-testid="schedule-closing-time"
                     value={scheduleData.closing_time}
                     onChange={(e) => setScheduleData({ ...scheduleData, closing_time: e.target.value })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                    aria-invalid={scheduleErrors.closing ? 'true' : 'false'}
+                    className={`w-full bg-[#FAF8F4] border ${scheduleErrors.closing ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
                   >
                     {TIME_OPTIONS.map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
+                  <FieldError id="schedule-closing-error" message={scheduleErrors.closing} />
                 </div>
 
                 <div className="space-y-1.5">
@@ -1253,12 +1281,14 @@ export const AdminDashboard = () => {
                     data-testid="schedule-slot-duration"
                     value={scheduleData.slot_duration_minutes}
                     onChange={(e) => setScheduleData({ ...scheduleData, slot_duration_minutes: parseInt(e.target.value) })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                    aria-invalid={scheduleErrors.duration ? 'true' : 'false'}
+                    className={`w-full bg-[#FAF8F4] border ${scheduleErrors.duration ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
                   >
                     {SLOT_DURATION_OPTIONS.map((opt) => (
                       <option key={opt.minutes} value={opt.minutes}>{opt.label}</option>
                     ))}
                   </select>
+                  <FieldError id="schedule-duration-error" message={scheduleErrors.duration} />
                 </div>
               </div>
 
@@ -1272,7 +1302,7 @@ export const AdminDashboard = () => {
                       const updated = [{ start: e.target.value, end: scheduleData.break_periods?.[0]?.end || '02:30 PM' }];
                       setScheduleData({ ...scheduleData, break_periods: updated });
                     }}
-                    className="bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                    className={`bg-white border ${scheduleErrors.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
                   >
                     {TIME_OPTIONS.map((t) => (
                       <option key={t} value={t}>{t}</option>
@@ -1284,14 +1314,25 @@ export const AdminDashboard = () => {
                       const updated = [{ start: scheduleData.break_periods?.[0]?.start || '01:30 PM', end: e.target.value }];
                       setScheduleData({ ...scheduleData, break_periods: updated });
                     }}
-                    className="bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
+                    className={`bg-white border ${scheduleErrors.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
                   >
                     {TIME_OPTIONS.map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
                 </div>
+                <FieldError id="schedule-break-error" message={scheduleErrors.breakTime} />
               </div>
+
+              {scheduleSubmitError && (
+                <div
+                  role="alert"
+                  className="p-4 sm:p-5 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-sm sm:text-base flex items-center gap-3"
+                >
+                  <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
+                  <span>{scheduleSubmitError}</span>
+                </div>
+              )}
 
               <div className="pt-2 flex justify-end">
                 <button
