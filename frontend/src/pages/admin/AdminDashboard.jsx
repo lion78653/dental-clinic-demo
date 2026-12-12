@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { useClinic } from '../../context/ClinicContext';
-import { validateScheduleForm } from '../../lib/validation';
+import { validateScheduleForm, scheduleHasErrors, withDayHours, DAY_NAMES } from '../../lib/validation';
 import { 
   Calendar, Clock, CheckCircle2, XCircle, AlertCircle, RefreshCw, 
   Search, Filter, LogOut, Settings, LayoutDashboard, Image as ImageIcon,
@@ -126,7 +126,7 @@ export const AdminDashboard = () => {
       ]);
       if (statsRes.data) setStats(statsRes.data);
       if (appRes.data) setAppointments(appRes.data);
-      if (schedRes.data) setScheduleData(schedRes.data);
+      if (schedRes.data) setScheduleData(withDayHours(schedRes.data));
       if (contRes.data) {
         setContentData(contRes.data);
         setPhoneDigits(extractTenDigits(contRes.data.phone));
@@ -197,8 +197,41 @@ export const AdminDashboard = () => {
     }
   };
 
+    const DEFAULT_DAY_HOURS = { opening_time: '10:00 AM', closing_time: '08:00 PM', break_periods: [] };
+
+  const updateDay = (day, patch) =>
+    setScheduleData((prev) => ({
+      ...prev,
+      day_hours: { ...prev.day_hours, [day]: { ...prev.day_hours[day], ...patch } },
+    }));
+
+  // Opening a day copies the hours of the first open day, so it starts with sensible times
+  const toggleDay = (day) =>
+    setScheduleData((prev) => {
+      const dh = { ...(prev.day_hours || {}) };
+      if (dh[day]) {
+        delete dh[day];
+      } else {
+        const template = dh[DAY_NAMES.find((d) => dh[d])] || DEFAULT_DAY_HOURS;
+        dh[day] = { ...template, break_periods: (template.break_periods || []).map((b) => ({ ...b })) };
+      }
+      return { ...prev, day_hours: dh };
+    });
+
+  const copyDayToAll = (day) =>
+    setScheduleData((prev) => {
+      const src = prev.day_hours[day];
+      const dh = {};
+      DAY_NAMES.forEach((d) => {
+        if (prev.day_hours[d]) {
+          dh[d] = { ...src, break_periods: (src.break_periods || []).map((b) => ({ ...b })) };
+        }
+      });
+      return { ...prev, day_hours: dh };
+    });
+
   // Save Schedule Settings
-    const [scheduleSubmitError, setScheduleSubmitError] = useState('');
+  const [scheduleSubmitError, setScheduleSubmitError] = useState('');
   const [scheduleAttempt, setScheduleAttempt] = useState(0);
   const scheduleErrors = validateScheduleForm(scheduleData);
 
@@ -216,7 +249,7 @@ export const AdminDashboard = () => {
 
   const handleSaveSchedule = async (e) => {
     e.preventDefault();
-    if (Object.keys(scheduleErrors).length > 0) {
+    if (scheduleHasErrors(scheduleErrors)) {
       setScheduleAttempt((a) => a + 1);
       return;
     }
@@ -294,6 +327,12 @@ export const AdminDashboard = () => {
     if (hour12 === 0) hour12 = 12;
     return `${String(hour12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${period}`;
   });
+
+    // Opening, closing and break times are offered every 30 minutes
+  const HALF_HOUR_OPTIONS = TIME_OPTIONS.filter((_, i) => i % 2 === 0);
+  // A saved time that isn't on the 30-minute list still shows, so nothing silently changes
+  const optionsWith = (current) =>
+    current && !HALF_HOUR_OPTIONS.includes(current) ? [current, ...HALF_HOUR_OPTIONS] : HALF_HOUR_OPTIONS;
 
   const handleTreatmentNameChange = (value) => {
     setNewTreatment((prev) => ({
@@ -1211,117 +1250,142 @@ export const AdminDashboard = () => {
 
             <form onSubmit={handleSaveSchedule} className="space-y-6" data-testid="schedule-form">
               
-              {/* Working Days */}
-              <div className="space-y-2">
+              {/* Slot length (the same for every day) */}
+              <div className="space-y-1.5 max-w-xs">
+                <label className="block text-xs font-bold text-[#374151]">Slot Duration (all days)</label>
+                <select
+                  data-testid="schedule-slot-duration"
+                  value={scheduleData.slot_duration_minutes}
+                  onChange={(e) => setScheduleData({ ...scheduleData, slot_duration_minutes: parseInt(e.target.value) })}
+                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                >
+                  {SLOT_DURATION_OPTIONS.map((opt) => (
+                    <option key={opt.minutes} value={opt.minutes}>{opt.label}</option>
+                  ))}
+                </select>
+                <FieldError id="schedule-duration-error" message={scheduleErrors.duration} />
+              </div>
+
+              {/* Hours for each day */}
+              <div className="space-y-3">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                  Operating Days
+                  Opening Hours by Day
                 </label>
-                <div className={`flex flex-wrap gap-2 ${scheduleErrors.days ? 'p-2 rounded-xl border border-red-400' : ''}`}>
-                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
-                    const isChecked = scheduleData.working_days?.includes(day);
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        data-testid={`working-day-${day.toLowerCase()}`}
-                        onClick={() => {
-                          const curr = scheduleData.working_days || [];
-                          const updated = isChecked ? curr.filter(d => d !== day) : [...curr, day];
-                          setScheduleData({ ...scheduleData, working_days: updated });
-                        }}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                          isChecked
-                            ? 'bg-[#4A6B5D] text-white shadow-sm'
-                            : 'bg-[#FAF8F4] border border-[#E8E4DA] text-[#6B7280]'
-                        }`}
-                      >
-                        {day}
-                      </button>
-                    );
-                  })}
-                </div>
                 <FieldError id="schedule-days-error" message={scheduleErrors.days} />
-              </div>
 
-              {/* Hours & Duration */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Opening Time</label>
-                  <select
-                    data-testid="schedule-opening-time"
-                    value={scheduleData.opening_time}
-                    onChange={(e) => setScheduleData({ ...scheduleData, opening_time: e.target.value })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
-                  >
-                    {TIME_OPTIONS.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
+                {DAY_NAMES.map((day) => {
+                  const h = scheduleData.day_hours?.[day];
+                  const err = scheduleErrors.perDay?.[day] || {};
+                  const hasBreak = !!h && (h.break_periods || []).length > 0;
+                  const bp = hasBreak ? h.break_periods[0] : null;
+                  return (
+                    <div
+                      key={day}
+                      data-testid={`day-row-${day.toLowerCase()}`}
+                      className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            data-testid={`working-day-${day.toLowerCase()}`}
+                            onClick={() => toggleDay(day)}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                              h
+                                ? 'bg-[#4A6B5D] text-white shadow-sm'
+                                : 'bg-white border border-[#E8E4DA] text-[#6B7280]'
+                            }`}
+                          >
+                            {day}
+                          </button>
+                          <span className="text-xs text-[#6B7280]">{h ? 'Open' : 'Closed'}</span>
+                        </div>
+                        {h && (
+                          <button
+                            type="button"
+                            data-testid={`copy-day-${day.toLowerCase()}`}
+                            onClick={() => copyDayToAll(day)}
+                            className="text-xs font-semibold text-[#4A6B5D] underline"
+                          >
+                            Copy to all open days
+                          </button>
+                        )}
+                      </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Closing Time</label>
-                  <select
-                    data-testid="schedule-closing-time"
-                    value={scheduleData.closing_time}
-                    onChange={(e) => setScheduleData({ ...scheduleData, closing_time: e.target.value })}
-                    aria-invalid={scheduleErrors.closing ? 'true' : 'false'}
-                    className={`w-full bg-[#FAF8F4] border ${scheduleErrors.closing ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
-                  >
-                    {TIME_OPTIONS.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                  <FieldError id="schedule-closing-error" message={scheduleErrors.closing} />
-                </div>
+                      {h && (
+                        <>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-[#374151]">Opening Time</label>
+                              <select
+                                value={h.opening_time}
+                                onChange={(e) => updateDay(day, { opening_time: e.target.value })}
+                                className="w-full bg-white border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                              >
+                                {optionsWith(h.opening_time).map((t) => (
+                                  <option key={t} value={t}>{t}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-[#374151]">Closing Time</label>
+                              <select
+                                value={h.closing_time}
+                                onChange={(e) => updateDay(day, { closing_time: e.target.value })}
+                                aria-invalid={err.closing ? 'true' : 'false'}
+                                className={`w-full bg-white border ${err.closing ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
+                              >
+                                {optionsWith(h.closing_time).map((t) => (
+                                  <option key={t} value={t}>{t}</option>
+                                ))}
+                              </select>
+                              <FieldError id={`schedule-${day.toLowerCase()}-closing-error`} message={err.closing} />
+                            </div>
+                          </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Slot Duration</label>
-                  <select
-                    data-testid="schedule-slot-duration"
-                    value={scheduleData.slot_duration_minutes}
-                    onChange={(e) => setScheduleData({ ...scheduleData, slot_duration_minutes: parseInt(e.target.value) })}
-                    aria-invalid={scheduleErrors.duration ? 'true' : 'false'}
-                    className={`w-full bg-[#FAF8F4] border ${scheduleErrors.duration ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
-                  >
-                    {SLOT_DURATION_OPTIONS.map((opt) => (
-                      <option key={opt.minutes} value={opt.minutes}>{opt.label}</option>
-                    ))}
-                  </select>
-                  <FieldError id="schedule-duration-error" message={scheduleErrors.duration} />
-                </div>
-              </div>
-
-              {/* Break Times */}
-              <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-3">
-                <label className="block text-xs font-bold text-[#374151]">Midday Break Interval (Lunch / Sanitization)</label>
-                <div className="grid grid-cols-2 gap-4">
-                  <select
-                    value={scheduleData.break_periods?.[0]?.start || '01:30 PM'}
-                    onChange={(e) => {
-                      const updated = [{ start: e.target.value, end: scheduleData.break_periods?.[0]?.end || '02:30 PM' }];
-                      setScheduleData({ ...scheduleData, break_periods: updated });
-                    }}
-                    className={`bg-white border ${scheduleErrors.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
-                  >
-                    {TIME_OPTIONS.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={scheduleData.break_periods?.[0]?.end || '02:30 PM'}
-                    onChange={(e) => {
-                      const updated = [{ start: scheduleData.break_periods?.[0]?.start || '01:30 PM', end: e.target.value }];
-                      setScheduleData({ ...scheduleData, break_periods: updated });
-                    }}
-                    className={`bg-white border ${scheduleErrors.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
-                  >
-                    {TIME_OPTIONS.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-                <FieldError id="schedule-break-error" message={scheduleErrors.breakTime} />
+                          <div className="flex flex-wrap items-center gap-3">
+                            <label className="flex items-center gap-2 text-xs font-semibold text-[#374151]">
+                              <input
+                                type="checkbox"
+                                checked={hasBreak}
+                                onChange={(e) =>
+                                  updateDay(day, {
+                                    break_periods: e.target.checked ? [{ start: '01:30 PM', end: '02:30 PM' }] : [],
+                                  })
+                                }
+                              />
+                              Midday break
+                            </label>
+                            {hasBreak && (
+                              <>
+                                <select
+                                  value={bp.start}
+                                  onChange={(e) => updateDay(day, { break_periods: [{ start: e.target.value, end: bp.end }] })}
+                                  className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+                                >
+                                  {optionsWith(bp.start).map((t) => (
+                                    <option key={t} value={t}>{t}</option>
+                                  ))}
+                                </select>
+                                <span className="text-xs text-[#6B7280]">to</span>
+                                <select
+                                  value={bp.end}
+                                  onChange={(e) => updateDay(day, { break_periods: [{ start: bp.start, end: e.target.value }] })}
+                                  className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+                                >
+                                  {optionsWith(bp.end).map((t) => (
+                                    <option key={t} value={t}>{t}</option>
+                                  ))}
+                                </select>
+                              </>
+                            )}
+                          </div>
+                          <FieldError id={`schedule-${day.toLowerCase()}-break-error`} message={err.breakTime} />
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               {scheduleSubmitError && (

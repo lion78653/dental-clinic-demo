@@ -73,35 +73,62 @@ const clockToMinutes = (t) => {
 };
 
 // Returns messages keyed by where the red line belongs: days, closing, duration, breakTime
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+// Builds per-day hours from the older single schedule when the server has none yet
+export const withDayHours = (s) => {
+  if (!s) return s;
+  if (s.day_hours && Object.keys(s.day_hours).length) return s;
+  const dh = {};
+  (s.working_days || []).forEach((d) => {
+    dh[d] = {
+      opening_time: s.opening_time || '10:00 AM',
+      closing_time: s.closing_time || '08:00 PM',
+      break_periods: (s.break_periods || []).map((b) => ({ ...b })),
+    };
+  });
+  return { ...s, day_hours: dh };
+};
+
+// Returns { days, duration, perDay: { Monday: { closing, breakTime } } }
 export const validateScheduleForm = (s) => {
-  const errors = {};
+  const errors = { perDay: {} };
   if (!s) return errors;
-
-  if (!(s.working_days || []).length) errors.days = 'Please choose at least one working day.';
-
-  const open = clockToMinutes(s.opening_time);
-  const close = clockToMinutes(s.closing_time);
-  if (open !== null && close !== null && close <= open) {
-    errors.closing = 'Closing time must be later than opening time.';
-  }
+  const dh = s.day_hours || {};
+  const openDays = DAY_NAMES.filter((d) => dh[d]);
+  if (!openDays.length) errors.days = 'Please choose at least one working day.';
 
   const dur = Number(s.slot_duration_minutes);
   if (!Number.isInteger(dur) || dur < 15 || dur > 180) {
     errors.duration = 'Slot length must be between 15 and 180 minutes.';
-  } else if (open !== null && close !== null && close > open && open + dur > close) {
-    errors.duration = 'The working day is too short for one slot of that length.';
   }
 
-  const bp = (s.break_periods || [])[0];
-  if (bp) {
-    const bs = clockToMinutes(bp.start);
-    const be = clockToMinutes(bp.end);
-    if (bs !== null && be !== null && bs !== be) {   // equal start and end means "no break"
-      if (be < bs) errors.breakTime = 'A break must start before it ends.';
-      else if (open !== null && close !== null && (bs < open || be > close)) {
-        errors.breakTime = 'Break times must be within opening hours.';
+  openDays.forEach((day) => {
+    const h = dh[day];
+    const e = {};
+    const open = clockToMinutes(h.opening_time);
+    const close = clockToMinutes(h.closing_time);
+    if (open !== null && close !== null) {
+      if (close <= open) e.closing = 'Closing time must be later than opening time.';
+      else if (Number.isInteger(dur) && open + dur > close) {
+        e.closing = 'The working day is too short for one slot of that length.';
       }
     }
-  }
+    const bp = (h.break_periods || [])[0];
+    if (bp) {
+      const bs = clockToMinutes(bp.start);
+      const be = clockToMinutes(bp.end);
+      if (bs !== null && be !== null && bs !== be) {
+        if (be < bs) e.breakTime = 'A break must start before it ends.';
+        else if (open !== null && close !== null && (bs < open || be > close)) {
+          e.breakTime = 'Break times must be within opening hours.';
+        }
+      }
+    }
+    if (Object.keys(e).length) errors.perDay[day] = e;
+  });
   return errors;
 };
+
+export const scheduleHasErrors = (e) =>
+  !!e.days || !!e.duration || Object.keys(e.perDay || {}).length > 0;
