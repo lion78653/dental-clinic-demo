@@ -23,6 +23,7 @@ from validators import (
     normalize_indian_mobile,
     validate_person_name,
     validate_schedule,
+    build_day_hours,
 )
 import uuid
 import secrets
@@ -281,6 +282,7 @@ class ScheduleSettings(BaseModel):
     closing_time: str = "08:00 PM"
     slot_duration_minutes: int = 30
     break_periods: List[Dict[str, str]] = [{"start": "01:30 PM", "end": "02:30 PM"}]
+    day_hours: Optional[Dict[str, Any]] = None  # per-day hours; built from the fields above when missing
     blocked_dates: List[str] = []  # YYYY-MM-DD
     blocked_slots: List[Dict[str, str]] = []  # [{"date": "2026-06-15", "time": "11:00 AM"}]
     is_demo_hours_notice: str = "Sample configurable clinic hours for demonstration. Customizable via Admin Panel."
@@ -362,25 +364,30 @@ def time_to_minutes(time_str: str) -> int:
     dt = datetime.strptime(time_str.strip(), "%I:%M %p")
     return dt.hour * 60 + dt.minute
 
-def generate_slots_for_day(schedule: dict) -> List[str]:
-    start_min = time_to_minutes(schedule.get("opening_time", "10:00 AM"))
-    end_min = time_to_minutes(schedule.get("closing_time", "08:00 PM"))
+def generate_slots_for_day(schedule: dict, day_name: Optional[str] = None) -> List[str]:
+    hours = schedule
+    if day_name is not None:
+        hours = build_day_hours(schedule).get(day_name)
+        if not hours:
+            return []
+    start_min = time_to_minutes(hours.get("opening_time", "10:00 AM"))
+    end_min = time_to_minutes(hours.get("closing_time", "08:00 PM"))
     try:
         duration = int(schedule.get("slot_duration_minutes") or 30)
     except (TypeError, ValueError):
         duration = 30
     if duration < 5:
         duration = 30  # safety net: a bad stored value can never make this loop run forever
-    
+
     breaks = []
-    for bp in schedule.get("break_periods", []):
+    for bp in hours.get("break_periods") or []:
         try:
             b_start = time_to_minutes(bp["start"])
             b_end = time_to_minutes(bp["end"])
             breaks.append((b_start, b_end))
         except Exception:
             pass
-            
+
     slots = []
     curr = start_min
     while curr + duration <= end_min:
@@ -390,9 +397,7 @@ def generate_slots_for_day(schedule: dict) -> List[str]:
                 in_break = True
                 break
         if not in_break:
-            hour = curr // 60
-            minute = curr % 60
-            slot_dt = datetime(2026, 1, 1, hour, minute)
+            slot_dt = datetime(2026, 1, 1, curr // 60, curr % 60)
             slots.append(slot_dt.strftime("%I:%M %p"))
         curr += duration
     return slots
@@ -491,6 +496,7 @@ async def get_public_schedule():
         "working_days": schedule.get("working_days", []),
         "opening_time": schedule.get("opening_time", "10:00 AM"),
         "closing_time": schedule.get("closing_time", "08:00 PM"),
+        "day_hours": build_day_hours(schedule),
         "is_demo_hours_notice": schedule.get("is_demo_hours_notice", "Sample clinic demo hours.")
     }
 
@@ -520,13 +526,13 @@ async def get_available_slots(request: Request, date: Optional[str] = None, date
         schedule = ScheduleSettings().model_dump()
     
     day_name = req_date.strftime("%A")
-    if day_name not in schedule.get("working_days", []):
+    if day_name not in build_day_hours(schedule):
         return {"date": chosen_date, "day": day_name, "available_slots": [], "message": f"Clinic is closed on {day_name}s", "slots": []}
     
     if chosen_date in schedule.get("blocked_dates", []):
         return {"date": chosen_date, "day": day_name, "available_slots": [], "message": "Clinic is closed or fully booked on this date", "slots": []}
     
-    all_slots = generate_slots_for_day(schedule)
+    all_slots = generate_slots_for_day(schedule, day_name)
     
     # Find already booked slots on this date (not cancelled)
     booked_cursor = db.appointments.find({
@@ -594,13 +600,13 @@ async def create_appointment(request: Request, payload: AppointmentCreate):
         schedule = ScheduleSettings().model_dump()
         
     day_name = app_date.strftime("%A")
-    if day_name not in schedule.get("working_days", []):
+    if day_name not in build_day_hours(schedule):
         raise HTTPException(status_code=400, detail=f"Clinic is closed on {day_name}s")
         
     if payload.appointment_date in schedule.get("blocked_dates", []):
         raise HTTPException(status_code=400, detail="Clinic is closed or fully booked on this date")
         
-    all_valid_slots = generate_slots_for_day(schedule)
+        all_valid_slots = generate_slots_for_day(schedule, day_name)
     if payload.appointment_time.strip() not in all_valid_slots:
         raise HTTPException(status_code=400, detail=f"The requested slot {payload.appointment_time} is outside clinic operating hours")
 
