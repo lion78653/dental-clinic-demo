@@ -694,47 +694,47 @@ export const Home = () => {
                   ))}
                 </div>
               </div>
-
-              <div className="pt-2 flex flex-wrap gap-3">
-                <a
-                  href={
-                    clinicInfo?.google_maps_url ||
-                    "https://maps.google.com/?q=Your+Dental+Clinic"
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="get-directions-btn"
-                  className="inline-flex items-center gap-2 bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-3 rounded-xl text-sm font-semibold shadow-sm transition-all"
-                >
-                  <MapPin className="w-4 h-4" />
-                  <span>Get Directions on Google Maps</span>
-                </a>
-
-                <Link
-                  to="/contact"
-                  data-testid="contact-page-btn"
-                  className="inline-flex items-center gap-2 border border-[#D5CFBF] bg-[#FAF8F4] hover:bg-[#EFECE4] text-[#1F2937] px-5 py-3 rounded-xl text-sm font-semibold transition-all"
-                >
-                  <span>Contact Page</span>
-                </Link>
-              </div>
             </div>
 
-            <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-[#E8E4DA] shadow-inner h-[320px] sm:h-[380px] bg-[#EAE7DF]">
-              <iframe
-                title="Clinic Location Map"
-                src={
-                  clinicInfo?.google_maps_embed ||
-                  "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3784.4!2d0!3d0!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sYour%20Dental%20Clinic!5e0!3m2!1sen!2sus!4v1710000000000!5m2!1sen!2sus"
+            <div className="pt-2 flex flex-wrap gap-3">
+              <a
+                href={
+                  clinicInfo?.google_maps_url ||
+                  "https://maps.google.com/?q=Your+Dental+Clinic"
                 }
-                width="100%"
-                height="100%"
-                style={{ border: 0 }}
-                allowFullScreen=""
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              ></iframe>
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="get-directions-btn"
+                className="inline-flex items-center gap-2 bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-3 rounded-xl text-sm font-semibold shadow-sm transition-all"
+              >
+                <MapPin className="w-4 h-4" />
+                <span>Get Directions on Google Maps</span>
+              </a>
+
+              <Link
+                to="/contact"
+                data-testid="contact-page-btn"
+                className="inline-flex items-center gap-2 border border-[#D5CFBF] bg-[#FAF8F4] hover:bg-[#EFECE4] text-[#1F2937] px-5 py-3 rounded-xl text-sm font-semibold transition-all"
+              >
+                <span>Contact Page</span>
+              </Link>
             </div>
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl overflow-hidden border border-[#E8E4DA] shadow-inner h-[320px] sm:h-[380px] bg-[#EAE7DF]">
+            <iframe
+              title="Clinic Location Map"
+              src={
+                clinicInfo?.google_maps_embed ||
+                "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3784.4!2d0!3d0!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sYour%20Dental%20Clinic!5e0!3m2!1sen!2sus!4v1710000000000!5m2!1sen!2sus"
+              }
+              width="100%"
+              height="100%"
+              style={{ border: 0 }}
+              allowFullScreen=""
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            ></iframe>
           </div>
         </div>
       </section>
