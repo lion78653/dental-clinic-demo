@@ -132,3 +132,20 @@ export const validateScheduleForm = (s) => {
 
 export const scheduleHasErrors = (e) =>
   !!e.days || !!e.duration || Object.keys(e.perDay || {}).length > 0;
+
+// True when every open day has identical hours and break
+export const allDaysSame = (dh) => {
+  const days = DAY_NAMES.filter((d) => dh && dh[d]);
+  if (days.length <= 1) return true;
+  const key = (h) =>
+    JSON.stringify([h.opening_time, h.closing_time, (h.break_periods || []).map((b) => [b.start, b.end])]);
+  const first = key(dh[days[0]]);
+  return days.every((d) => key(dh[d]) === first);
+};
+
+// One-line summary shown on a collapsed day bar
+export const summarizeDay = (h) => {
+  if (!h) return 'Closed';
+  const bp = (h.break_periods || [])[0];
+  return `${h.opening_time} to ${h.closing_time}${bp ? `, break ${bp.start} to ${bp.end}` : ''}`;
+};

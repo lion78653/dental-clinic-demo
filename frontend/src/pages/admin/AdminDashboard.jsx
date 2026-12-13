@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { useClinic } from '../../context/ClinicContext';
-import { validateScheduleForm, scheduleHasErrors, withDayHours, DAY_NAMES } from '../../lib/validation';
+import { validateScheduleForm, scheduleHasErrors, withDayHours, DAY_NAMES, allDaysSame, summarizeDay } from '../../lib/validation';
+import { AccordionItem } from '../../components/Accordion';
 import { 
   Calendar, Clock, CheckCircle2, XCircle, AlertCircle, RefreshCw, 
   Search, Filter, LogOut, Settings, LayoutDashboard, Image as ImageIcon,
@@ -42,6 +43,9 @@ export const AdminDashboard = () => {
 
   // Schedule Settings
   const [scheduleData, setScheduleData] = useState(null);
+  const [sameHours, setSameHours] = useState(null); // null until the schedule has loaded
+  const [openDay, setOpenDay] = useState(null);
+  const [confirmSame, setConfirmSame] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
 
   // Content Settings
@@ -126,7 +130,12 @@ export const AdminDashboard = () => {
       ]);
       if (statsRes.data) setStats(statsRes.data);
       if (appRes.data) setAppointments(appRes.data);
-      if (schedRes.data) setScheduleData(withDayHours(schedRes.data));
+      if (schedRes.data) {
+        const sd = withDayHours(schedRes.data);
+        setScheduleData(sd);
+        // Decided once, when the page first loads, so the layout never jumps while you edit
+        setSameHours((prev) => (prev === null ? allDaysSame(sd.day_hours) : prev));
+      }
       if (contRes.data) {
         setContentData(contRes.data);
         setPhoneDigits(extractTenDigits(contRes.data.phone));
@@ -234,6 +243,113 @@ export const AdminDashboard = () => {
   const [scheduleSubmitError, setScheduleSubmitError] = useState('');
   const [scheduleAttempt, setScheduleAttempt] = useState(0);
   const scheduleErrors = validateScheduleForm(scheduleData);
+  const firstOpenDay = scheduleData ? DAY_NAMES.find((d) => scheduleData.day_hours?.[d]) : undefined;
+  const commonHours = firstOpenDay ? scheduleData.day_hours[firstOpenDay] : null;
+  const commonErr = firstOpenDay ? scheduleErrors.perDay?.[firstOpenDay] || {} : {};
+  const same = sameHours === true;
+
+  // "Same hours every day": an edit applies to every open day
+  const applyCommon = (patch) =>
+    setScheduleData((prev) => {
+      const dh = {};
+      DAY_NAMES.forEach((d) => {
+        if (prev.day_hours?.[d]) dh[d] = { ...prev.day_hours[d], ...patch };
+      });
+      return { ...prev, day_hours: dh };
+    });
+
+  const switchSameHours = () => {
+    if (same) {
+      setSameHours(false);
+      setConfirmSame(false);
+    } else if (allDaysSame(scheduleData.day_hours)) {
+      setSameHours(true);
+    } else {
+      setConfirmSame(true); // the days differ, so ask before overwriting them
+    }
+  };
+
+  const confirmUseSame = () => {
+    if (firstOpenDay) copyDayToAll(firstOpenDay);
+    setSameHours(true);
+    setConfirmSame(false);
+  };
+
+  const renderHourSelects = (h, err, apply, idPrefix) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="space-y-1.5">
+        <label className="block text-xs font-bold text-[#374151]">Opening Time</label>
+        <select
+          value={h.opening_time}
+          onChange={(e) => apply({ opening_time: e.target.value })}
+          className="w-full bg-white border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+        >
+          {optionsWith(h.opening_time).map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-1.5">
+        <label className="block text-xs font-bold text-[#374151]">Closing Time</label>
+        <select
+          value={h.closing_time}
+          onChange={(e) => apply({ closing_time: e.target.value })}
+          aria-invalid={err.closing ? 'true' : 'false'}
+          className={`w-full bg-white border ${err.closing ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
+        >
+          {optionsWith(h.closing_time).map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+        <FieldError id={`${idPrefix}-closing-error`} message={err.closing} />
+      </div>
+    </div>
+  );
+
+  const renderBreakControls = (h, err, apply, idPrefix) => {
+    const hasBreak = (h.break_periods || []).length > 0;
+    const bp = hasBreak ? h.break_periods[0] : null;
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[#374151]">
+            <input
+              type="checkbox"
+              checked={hasBreak}
+              onChange={(e) =>
+                apply({ break_periods: e.target.checked ? [{ start: '01:30 PM', end: '02:30 PM' }] : [] })
+              }
+            />
+            Midday break
+          </label>
+          {hasBreak && (
+            <>
+              <select
+                value={bp.start}
+                onChange={(e) => apply({ break_periods: [{ start: e.target.value, end: bp.end }] })}
+                className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+              >
+                {optionsWith(bp.start).map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <span className="text-xs text-[#6B7280]">to</span>
+              <select
+                value={bp.end}
+                onChange={(e) => apply({ break_periods: [{ start: bp.start, end: e.target.value }] })}
+                className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+              >
+                {optionsWith(bp.end).map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
+        <FieldError id={`${idPrefix}-break-error`} message={err.breakTime} />
+      </>
+    );
+  };
 
   // A new edit clears any old server message
   useEffect(() => {
@@ -250,6 +366,10 @@ export const AdminDashboard = () => {
   const handleSaveSchedule = async (e) => {
     e.preventDefault();
     if (scheduleHasErrors(scheduleErrors)) {
+      if (!same) {
+        const badDay = DAY_NAMES.find((d) => scheduleErrors.perDay?.[d]);
+        if (badDay) setOpenDay(badDay);
+      }
       setScheduleAttempt((a) => a + 1);
       return;
     }
@@ -1250,7 +1370,7 @@ export const AdminDashboard = () => {
 
             <form onSubmit={handleSaveSchedule} className="space-y-6" data-testid="schedule-form">
               
-              {/* Slot length (the same for every day) */}
+                            {/* Slot length (the same for every day) */}
               <div className="space-y-1.5 max-w-xs">
                 <label className="block text-xs font-bold text-[#374151]">Slot Duration (all days)</label>
                 <select
@@ -1266,28 +1386,108 @@ export const AdminDashboard = () => {
                 <FieldError id="schedule-duration-error" message={scheduleErrors.duration} />
               </div>
 
-              {/* Hours for each day */}
-              <div className="space-y-3">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">
-                  Opening Hours by Day
-                </label>
-                <FieldError id="schedule-days-error" message={scheduleErrors.days} />
+              {/* Same hours every day */}
+              <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-bold text-[#1F2937]">Same hours every day</p>
+                    <p className="text-xs text-[#6B7280]">
+                      Turn off to set different hours for specific days, such as a shorter Saturday.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={same}
+                    data-testid="same-hours-switch"
+                    onClick={switchSameHours}
+                    className={`relative inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition-colors ${same ? 'bg-[#4A6B5D]' : 'bg-[#D5CFBF]'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${same ? 'translate-x-6' : 'translate-x-1'}`}
+                    />
+                  </button>
+                </div>
+                {confirmSame && (
+                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-sm text-amber-900 space-y-3">
+                    <p>
+                      Your days currently have different hours. Using the same hours every day will replace them with {firstOpenDay}’s hours.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={confirmUseSame}
+                        className="px-4 py-2 rounded-xl bg-[#4A6B5D] text-white text-xs font-bold"
+                      >
+                        Use {firstOpenDay}’s hours
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSame(false)}
+                        className="px-4 py-2 rounded-xl bg-white border border-[#D5CFBF] text-xs font-bold"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
-                {DAY_NAMES.map((day) => {
-                  const h = scheduleData.day_hours?.[day];
-                  const err = scheduleErrors.perDay?.[day] || {};
-                  const hasBreak = !!h && (h.break_periods || []).length > 0;
-                  const bp = hasBreak ? h.break_periods[0] : null;
-                  return (
-                    <div
-                      key={day}
-                      data-testid={`day-row-${day.toLowerCase()}`}
-                      className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
+              {same ? (
+                /* One editor for every open day */
+                <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-4">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#374151]">Open Days</label>
+                  <div className={`flex flex-wrap gap-2 ${scheduleErrors.days ? 'p-2 rounded-xl border border-red-400' : ''}`}>
+                    {DAY_NAMES.map((day) => {
+                      const isOpen = !!scheduleData.day_hours?.[day];
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          data-testid={`working-day-${day.toLowerCase()}`}
+                          onClick={() => toggleDay(day)}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                            isOpen
+                              ? 'bg-[#4A6B5D] text-white shadow-sm'
+                              : 'bg-white border border-[#E8E4DA] text-[#6B7280]'
+                          }`}
+                        >
+                          {day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <FieldError id="schedule-days-error" message={scheduleErrors.days} />
+                  {commonHours && (
+                    <>
+                      {renderHourSelects(commonHours, commonErr, applyCommon, 'schedule-all')}
+                      {renderBreakControls(commonHours, commonErr, applyCommon, 'schedule-all')}
+                    </>
+                  )}
+                </div>
+              ) : (
+                /* One collapsible bar for each day */
+                <div className="space-y-3">
+                  <FieldError id="schedule-days-error" message={scheduleErrors.days} />
+                  {DAY_NAMES.map((day) => {
+                    const h = scheduleData.day_hours?.[day];
+                    const err = scheduleErrors.perDay?.[day] || {};
+                    const idPrefix = `schedule-${day.toLowerCase()}`;
+                    return (
+                      <AccordionItem
+                        key={day}
+                        id={`day-${day.toLowerCase()}`}
+                        title={day}
+                        summary={summarizeDay(h)}
+                        open={openDay === day}
+                        onToggle={() => setOpenDay(openDay === day ? null : day)}
+                        hasError={Object.keys(err).length > 0}
+                      >
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
+                            role="switch"
+                            aria-checked={!!h}
                             data-testid={`working-day-${day.toLowerCase()}`}
                             onClick={() => toggleDay(day)}
                             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
@@ -1296,97 +1496,23 @@ export const AdminDashboard = () => {
                                 : 'bg-white border border-[#E8E4DA] text-[#6B7280]'
                             }`}
                           >
-                            {day}
+                            {h ? 'Open' : 'Closed'}
                           </button>
-                          <span className="text-xs text-[#6B7280]">{h ? 'Open' : 'Closed'}</span>
+                          <span className="text-xs text-[#6B7280]">
+                            {h ? 'Tap to close this day' : 'Tap to open this day'}
+                          </span>
                         </div>
                         {h && (
-                          <button
-                            type="button"
-                            data-testid={`copy-day-${day.toLowerCase()}`}
-                            onClick={() => copyDayToAll(day)}
-                            className="text-xs font-semibold text-[#4A6B5D] underline"
-                          >
-                            Copy to all open days
-                          </button>
+                          <>
+                            {renderHourSelects(h, err, (patch) => updateDay(day, patch), idPrefix)}
+                            {renderBreakControls(h, err, (patch) => updateDay(day, patch), idPrefix)}
+                          </>
                         )}
-                      </div>
-
-                      {h && (
-                        <>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                              <label className="block text-xs font-bold text-[#374151]">Opening Time</label>
-                              <select
-                                value={h.opening_time}
-                                onChange={(e) => updateDay(day, { opening_time: e.target.value })}
-                                className="w-full bg-white border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
-                              >
-                                {optionsWith(h.opening_time).map((t) => (
-                                  <option key={t} value={t}>{t}</option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="space-y-1.5">
-                              <label className="block text-xs font-bold text-[#374151]">Closing Time</label>
-                              <select
-                                value={h.closing_time}
-                                onChange={(e) => updateDay(day, { closing_time: e.target.value })}
-                                aria-invalid={err.closing ? 'true' : 'false'}
-                                className={`w-full bg-white border ${err.closing ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
-                              >
-                                {optionsWith(h.closing_time).map((t) => (
-                                  <option key={t} value={t}>{t}</option>
-                                ))}
-                              </select>
-                              <FieldError id={`schedule-${day.toLowerCase()}-closing-error`} message={err.closing} />
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3">
-                            <label className="flex items-center gap-2 text-xs font-semibold text-[#374151]">
-                              <input
-                                type="checkbox"
-                                checked={hasBreak}
-                                onChange={(e) =>
-                                  updateDay(day, {
-                                    break_periods: e.target.checked ? [{ start: '01:30 PM', end: '02:30 PM' }] : [],
-                                  })
-                                }
-                              />
-                              Midday break
-                            </label>
-                            {hasBreak && (
-                              <>
-                                <select
-                                  value={bp.start}
-                                  onChange={(e) => updateDay(day, { break_periods: [{ start: e.target.value, end: bp.end }] })}
-                                  className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
-                                >
-                                  {optionsWith(bp.start).map((t) => (
-                                    <option key={t} value={t}>{t}</option>
-                                  ))}
-                                </select>
-                                <span className="text-xs text-[#6B7280]">to</span>
-                                <select
-                                  value={bp.end}
-                                  onChange={(e) => updateDay(day, { break_periods: [{ start: bp.start, end: e.target.value }] })}
-                                  className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
-                                >
-                                  {optionsWith(bp.end).map((t) => (
-                                    <option key={t} value={t}>{t}</option>
-                                  ))}
-                                </select>
-                              </>
-                            )}
-                          </div>
-                          <FieldError id={`schedule-${day.toLowerCase()}-break-error`} message={err.breakTime} />
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                      </AccordionItem>
+                    );
+                  })}
+                </div>
+              )}
 
               {scheduleSubmitError && (
                 <div
@@ -1397,7 +1523,7 @@ export const AdminDashboard = () => {
                   <span>{scheduleSubmitError}</span>
                 </div>
               )}
-
+              
               <div className="pt-2 flex justify-end">
                 <button
                   type="submit"
