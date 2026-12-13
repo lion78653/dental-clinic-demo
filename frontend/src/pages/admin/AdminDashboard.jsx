@@ -18,6 +18,9 @@ const API = `${BACKEND_URL}/api`;
 const extractTenDigits = (value) => String(value || '').replace(/\D/g, '').slice(-10);
 const FieldError = ({ id, message }) =>
   message ? <p id={id} role="alert" className="text-sm text-red-600">{message}</p> : null;
+// One place to change the size of every dropdown on the Schedule page
+const selectClass = (bad = false, extra = '') =>
+  `${extra} bg-white border ${bad ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs font-semibold outline-none`;
 
 export const AdminDashboard = () => {
   const { user, logout, loading: authLoading } = useAuth();
@@ -282,7 +285,7 @@ export const AdminDashboard = () => {
         <select
           value={h.opening_time}
           onChange={(e) => apply({ opening_time: e.target.value })}
-          className="w-full bg-white border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+          className={selectClass(false, 'w-full')}
         >
           {optionsWith(h.opening_time).map((t) => (
             <option key={t} value={t}>{t}</option>
@@ -295,7 +298,7 @@ export const AdminDashboard = () => {
           value={h.closing_time}
           onChange={(e) => apply({ closing_time: e.target.value })}
           aria-invalid={err.closing ? 'true' : 'false'}
-          className={`w-full bg-white border ${err.closing ? 'border-red-400' : 'border-[#D5CFBF]'} p-3 rounded-xl text-xs font-semibold outline-none`}
+          className={selectClass(!!err.closing, 'w-full')}
         >
           {optionsWith(h.closing_time).map((t) => (
             <option key={t} value={t}>{t}</option>
@@ -327,7 +330,7 @@ export const AdminDashboard = () => {
               <select
                 value={bp.start}
                 onChange={(e) => apply({ break_periods: [{ start: e.target.value, end: bp.end }] })}
-                className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+                className={selectClass(!!err.breakTime)}
               >
                 {optionsWith(bp.start).map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -337,7 +340,7 @@ export const AdminDashboard = () => {
               <select
                 value={bp.end}
                 onChange={(e) => apply({ break_periods: [{ start: bp.start, end: e.target.value }] })}
-                className={`bg-white border ${err.breakTime ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+                className={selectClass(!!err.breakTime)}
               >
                 {optionsWith(bp.end).map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -1377,7 +1380,7 @@ export const AdminDashboard = () => {
                   data-testid="schedule-slot-duration"
                   value={scheduleData.slot_duration_minutes}
                   onChange={(e) => setScheduleData({ ...scheduleData, slot_duration_minutes: parseInt(e.target.value) })}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs font-semibold outline-none"
+                  className={selectClass(false, 'w-full')}
                 >
                   {SLOT_DURATION_OPTIONS.map((opt) => (
                     <option key={opt.minutes} value={opt.minutes}>{opt.label}</option>
@@ -1482,6 +1485,7 @@ export const AdminDashboard = () => {
                         open={openDay === day}
                         onToggle={() => setOpenDay(openDay === day ? null : day)}
                         hasError={Object.keys(err).length > 0}
+                        status={h ? 'open' : 'closed'}
                       >
                         <div className="flex items-center gap-3">
                           <button
