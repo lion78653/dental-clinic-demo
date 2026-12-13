@@ -4,6 +4,7 @@ import { useClinic } from '../context/ClinicContext';
 import { ValidatedInput } from '../components/ValidatedInput';
 import { validateName, validateMobile, validateMobileStart, validateEmail, validateMessage, cleanPastedPhone, LIMITS } from '../lib/validation';
 import { MapPin, Phone, MessageCircle, Clock, Mail, CheckCircle2, Send, AlertCircle } from 'lucide-react';
+import { formatHoursGroups } from '../lib/hours';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
@@ -167,7 +168,11 @@ setErrorMessage(
                 </div>
                 <div className="space-y-1">
                   <p className="font-bold text-sm text-[#1F2937]">Clinic Hours (Sample Demo)</p>
-                  <p className="text-xs text-[#4B5563]">{schedule?.working_days?.length ? `${schedule.working_days[0]} to ${schedule.working_days[schedule.working_days.length - 1]}` : 'Mon to Sat'}: {schedule?.opening_time || '10:00 AM'} – {schedule?.closing_time || '08:00 PM'}</p>
+                  {formatHoursGroups(schedule, true).map((g) => (
+                    <p key={g.label} className="text-xs text-[#4B5563]">
+                      <span className="font-semibold">{g.label}:</span> {g.hours}
+                    </p>
+                  ))}
                   <p className="text-[11px] text-[#9CA3AF]">Customizable via Clinic Admin</p>
                 </div>
               </div>

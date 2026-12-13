@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useClinic } from '../../context/ClinicContext';
 import { Phone, MessageCircle, MapPin, Mail, Instagram, Linkedin, Facebook, Youtube, Clock, ShieldCheck, Heart } from 'lucide-react';
+import { formatHoursGroups } from '../../lib/hours';
 
 const SOCIAL_ICON_MAP = { Instagram, Facebook, LinkedIn: Linkedin, YouTube: Youtube };
 
@@ -111,9 +112,13 @@ export const Footer = () => {
                   {clinicInfo?.address || '[Clinic Address Line, Area, City, State PIN, Country]'}
                 </p>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
-                <span>{schedule?.working_days?.length ? `${schedule.working_days[0]} - ${schedule.working_days[schedule.working_days.length - 1]}` : 'Mon - Sat'}: {schedule?.opening_time || '10:00 AM'} - {schedule?.closing_time || '08:00 PM'}</span>
+                            <div className="flex items-start gap-2.5">
+                <Clock className="w-4 h-4 text-[#8CB4A2] flex-shrink-0 mt-1" />
+                <div className="space-y-0.5">
+                  {formatHoursGroups(schedule).map((g) => (
+                    <p key={g.label}>{g.label}: {g.hours}</p>
+                  ))}
+                </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-[#8CB4A2] flex-shrink-0" />
