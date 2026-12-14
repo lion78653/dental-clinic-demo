@@ -303,21 +303,27 @@ def validate_map_embed(v) -> str:
     return link
 
 
+SOCIAL_PLATFORMS = ["Instagram", "Facebook", "YouTube", "LinkedIn"]
+
+
 def validate_social_links(links) -> list:
     if not isinstance(links, list):
         raise ValueError("Social links are not in the expected format.")
-    out = []
+    out, seen = [], set()
     for item in links:
         item = item or {}
-        url = str(item.get("url", "")).strip()
         platform = str(item.get("platform", "")).strip()
+        url = str(item.get("url", "")).strip()
+        if not platform:
+            raise ValueError("Please select a platform for each social link, or remove the empty row.")
+        if platform not in SOCIAL_PLATFORMS:
+            raise ValueError(f"'{platform}' is not a supported platform.")
+        if platform in seen:
+            raise ValueError(f"{platform} is added more than once. Please keep one link per platform.")
+        seen.add(platform)
         if not url:
-            continue  # a row left empty is simply dropped
-        if not platform or len(platform) > 30:
-            raise ValueError("Each social link needs a platform name (up to 30 characters).")
+            raise ValueError(f"The {platform} link is empty. Please paste the link or remove that row.")
         out.append({"platform": platform, "url": _https_url(f"{platform} link", url, 200)})
-    if len(out) > 8:
-        raise ValueError("You can add up to 8 social links.")
     return out
 
 

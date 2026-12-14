@@ -21,6 +21,21 @@ const FieldError = ({ id, message }) =>
 // One place to change the size of every dropdown on the Schedule page
 const selectClass = (bad = false, extra = '') =>
   `${extra} bg-white border ${bad ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs font-semibold outline-none`;
+const SOCIAL_PLATFORMS = ['Instagram', 'Facebook', 'YouTube', 'LinkedIn'];
+const SOCIAL_HINTS = {
+  Instagram: 'https://instagram.com/yourclinic',
+  Facebook: 'https://facebook.com/yourclinic',
+  YouTube: 'https://youtube.com/@yourclinic',
+  LinkedIn: 'https://linkedin.com/in/yourname',
+};
+const socialRowError = (link) => {
+  const url = String(link.url || '').trim();
+  if (!link.platform) return 'Please select a platform, or remove this row.';
+  if (!SOCIAL_PLATFORMS.includes(link.platform)) return 'This platform is not supported. Please choose one from the list, or remove this row.';
+  if (!url) return `The ${link.platform} link is empty. Please paste the link, or remove this row.`;
+  if (!/^https:\/\//i.test(url)) return 'The link must start with https://';
+  return '';
+};
 
 export const AdminDashboard = () => {
   const { user, logout, loading: authLoading } = useAuth();
@@ -53,6 +68,16 @@ export const AdminDashboard = () => {
 
   // Content Settings
   const [contentData, setContentData] = useState(null);
+  const [socialSeen, setSocialSeen] = useState({});
+  const [socialShowAll, setSocialShowAll] = useState(false);
+  const [socialAttempt, setSocialAttempt] = useState(0);
+
+  // After a blocked Save, scroll to the first social link problem
+  useEffect(() => {
+    if (socialAttempt === 0) return;
+    const el = document.querySelector('[data-social-error="true"]');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [socialAttempt]);
   const [savingContent, setSavingContent] = useState(false);
 
   // Treatments
@@ -394,6 +419,12 @@ export const AdminDashboard = () => {
   // Save Content Settings
   const handleSaveContent = async (e) => {
     e.preventDefault();
+    if ((contentData.social_links || []).some((l) => socialRowError(l))) {
+      setSocialShowAll(true);
+      setSocialAttempt((a) => a + 1);
+      showError('Please fix the social link marked in red, or remove that row.');
+      return;
+    }
     setSavingContent(true);
     try {
       const payload = {
@@ -404,6 +435,8 @@ export const AdminDashboard = () => {
       await axios.put(`${API}/admin/content`, payload);
       setContentData(payload);
       showSuccess('Clinic content updated successfully!');
+      setSocialShowAll(false);
+      setSocialSeen({});
       refreshClinicData();
     } catch (err) {
       const detail = err.response?.data?.detail;
@@ -1677,55 +1710,82 @@ export const AdminDashboard = () => {
                 <p className="text-[10px] text-[#6B7280]">
                   Only platforms you add here will show as icons on the public site. Leave a platform out if you don't have one.
                 </p>
-                {(contentData.social_links || []).map((link, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <select
-                      value={link.platform}
-                      onChange={(e) => {
-                        const updated = [...contentData.social_links];
-                        updated[idx] = { ...updated[idx], platform: e.target.value };
-                        setContentData({ ...contentData, social_links: updated });
-                      }}
-                      className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none w-36"
-                    >
-                      <option value="Instagram">Instagram</option>
-                      <option value="Facebook">Facebook</option>
-                      <option value="LinkedIn">LinkedIn</option>
-                      <option value="YouTube">YouTube</option>
-                    </select>
-                    <input
-                      type="url"
-                      placeholder="https://..."
-                      value={link.url}
-                      onChange={(e) => {
-                        const updated = [...contentData.social_links];
-                        updated[idx] = { ...updated[idx], url: e.target.value };
-                        setContentData({ ...contentData, social_links: updated });
-                      }}
-                      className="flex-1 bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                    />
+                                {(contentData.social_links || []).map((link, idx) => {
+                  const usedElsewhere = new Set(
+                    (contentData.social_links || []).filter((_, i) => i !== idx).map((l) => l.platform)
+                  );
+                  const options = SOCIAL_PLATFORMS.filter((p) => !usedElsewhere.has(p));
+                  const err = socialRowError(link);
+                  const showErr = !!err && (socialShowAll || socialSeen[idx]);
+                  const markSeen = () => setSocialSeen((s) => ({ ...s, [idx]: true }));
+                  return (
+                    <div key={idx} className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={link.platform || ''}
+                          onChange={(e) => {
+                            const updated = [...contentData.social_links];
+                            updated[idx] = { ...updated[idx], platform: e.target.value };
+                            setContentData({ ...contentData, social_links: updated });
+                          }}
+                          onBlur={markSeen}
+                          className={`bg-[#FAF8F4] border ${showErr && !link.platform ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none w-36`}
+                        >
+                          <option value="" disabled>Select platform</option>
+                          {link.platform && !options.includes(link.platform) && (
+                            <option value={link.platform}>{link.platform}</option>
+                          )}
+                          {options.map((p) => (
+                            <option key={p} value={p}>{p}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="url"
+                          placeholder={SOCIAL_HINTS[link.platform] || 'https://...'}
+                          value={link.url}
+                          onChange={(e) => {
+                            const updated = [...contentData.social_links];
+                            updated[idx] = { ...updated[idx], url: e.target.value };
+                            setContentData({ ...contentData, social_links: updated });
+                          }}
+                          onBlur={markSeen}
+                          className={`flex-1 bg-[#FAF8F4] border ${showErr && link.platform ? 'border-red-400' : 'border-[#D5CFBF]'} p-2.5 rounded-xl text-xs outline-none`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = contentData.social_links.filter((_, i) => i !== idx);
+                            setContentData({ ...contentData, social_links: updated });
+                            setSocialSeen({});
+                          }}
+                          className="text-[#9CA3AF] hover:text-[#EF4444] p-1"
+                          title="Remove this link"
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </button>
+                      </div>
+                      {showErr && (
+                        <p role="alert" data-social-error="true" className="text-sm text-red-600">{err}</p>
+                      )}
+                    </div>
+                  );
+                })}
+                {(() => {
+                  const rows = contentData.social_links || [];
+                  const allUsed = rows.length >= SOCIAL_PLATFORMS.length;
+                  return (
                     <button
                       type="button"
-                      onClick={() => {
-                        const updated = contentData.social_links.filter((_, i) => i !== idx);
-                        setContentData({ ...contentData, social_links: updated });
-                      }}
-                      className="text-[#9CA3AF] hover:text-[#EF4444] p-1"
+                      disabled={allUsed}
+                      onClick={() =>
+                        setContentData({ ...contentData, social_links: [...rows, { platform: '', url: '' }] })
+                      }
+                      className={`text-xs font-bold ${allUsed ? 'text-[#9CA3AF] cursor-not-allowed' : 'text-[#4A6B5D] hover:underline'}`}
                     >
-                      <XCircle className="w-4 h-4" />
+                      {allUsed ? 'All four platforms added' : '+ Add Social Link'}
                     </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const updated = [...(contentData.social_links || []), { platform: 'Instagram', url: '' }];
-                    setContentData({ ...contentData, social_links: updated });
-                  }}
-                  className="text-xs font-bold text-[#4A6B5D] hover:underline"
-                >
-                  + Add Social Link
-                </button>
+                  );
+                })()}
               </div>
 
               <div className="pt-2 flex justify-end">
