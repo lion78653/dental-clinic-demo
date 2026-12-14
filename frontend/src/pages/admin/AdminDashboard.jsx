@@ -406,7 +406,8 @@ export const AdminDashboard = () => {
       showSuccess('Clinic content updated successfully!');
       refreshClinicData();
     } catch (err) {
-      showError('Failed to update clinic content');
+      const detail = err.response?.data?.detail;
+      showError(typeof detail === 'string' && detail ? detail : 'Failed to update clinic content');
     } finally {
       setSavingContent(false);
     }

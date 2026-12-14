@@ -2,6 +2,8 @@
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
+import html
+from urllib.parse import urlparse
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
 MAX_BOOKING_DAYS_AHEAD = 90
@@ -217,3 +219,115 @@ def validate_schedule(data: dict) -> dict:
         raise ValueError("The hours notice is too long (maximum 200 characters).")
     data["is_demo_hours_notice"] = notice
     return data
+
+    # ---------------- Clinic information rules ----------------
+CLINIC_TEXT_RULES = {
+    "name": ("Clinic name", 2, 60, False),
+    "doctor_name": ("Doctor name", 2, 60, False),
+    "doctor_title": ("Doctor title", 2, 50, False),
+    "category": ("Category", 2, 40, False),
+    "area": ("Area / City", 2, 60, False),
+    "address": ("Address", 10, 250, False),
+    "doctor_bio": ("Doctor bio", 10, 600, True),
+    "hero_headline": ("Headline", 5, 90, False),
+    "hero_subheadline": ("Subheadline", 5, 200, False),
+}
+
+
+def clean_text(label: str, v, min_len: int, max_len: int, multiline: bool = False) -> str:
+    v = str(v or "")
+    v = re.sub(r"[ \t]+", " ", v).strip() if multiline else re.sub(r"\s+", " ", v).strip()
+    if len(v) < min_len:
+        raise ValueError(f"{label} must be at least {min_len} characters.")
+    if len(v) > max_len:
+        raise ValueError(f"{label} is too long (maximum {max_len} characters).")
+    if "<" in v or ">" in v:
+        raise ValueError(f"{label} cannot contain the characters < or >.")
+    return v
+
+
+def validate_clinic_text(field_name: str, v) -> str:
+    label, lo, hi, multiline = CLINIC_TEXT_RULES[field_name]
+    return clean_text(label, v, lo, hi, multiline)
+
+
+def normalize_whatsapp_mobile(v: str) -> str:
+    """WhatsApp number: a mobile, 10 digits starting 6-9. Returns the 91XXXXXXXXXX form wa.me needs."""
+    digits = extract_ten_digits(v)
+    if len(digits) != 10:
+        raise ValueError("WhatsApp number must contain exactly 10 digits (India, +91 assumed).")
+    if digits[0] not in "6789":
+        raise ValueError("WhatsApp number must be a mobile number starting with 6, 7, 8 or 9.")
+    return f"91{digits}"
+
+
+def _https_url(label: str, v, max_len: int) -> str:
+    v = str(v or "").strip()
+    if not v:
+        raise ValueError(f"{label} is required.")
+    if len(v) > max_len:
+        raise ValueError(f"{label} is too long (maximum {max_len} characters).")
+    p = urlparse(v)
+    if p.scheme != "https" or not p.netloc:
+        raise ValueError(f"{label} must start with https://")
+    return v
+
+
+def validate_maps_link(v) -> str:
+    v = _https_url("Maps link", v, 500)
+    p = urlparse(v)
+    host = (p.hostname or "").lower()
+    ok = (
+        host == "maps.google.com"
+        or (host in ("www.google.com", "google.com") and p.path.startswith("/maps"))
+        or host in ("maps.app.goo.gl", "g.page")
+        or (host == "goo.gl" and p.path.startswith("/maps"))
+    )
+    if not ok:
+        raise ValueError("Maps link must be a Google Maps address (for example https://maps.app.goo.gl/… or https://www.google.com/maps/…).")
+    return v
+
+
+def validate_map_embed(v) -> str:
+    """Accepts the link, or the whole <iframe ...> block Google gives, and keeps just the link."""
+    raw = str(v or "").strip()
+    if len(raw) > 2000:
+        raise ValueError("Map embed is too long.")
+    m = re.search(r'src\s*=\s*["\']([^"\']+)["\']', raw, re.I)
+    link = html.unescape(m.group(1).strip() if m else raw)
+    if len(link) > 1000:
+        raise ValueError("Map embed link is too long.")
+    p = urlparse(link)
+    if p.scheme != "https" or (p.hostname or "").lower() not in ("www.google.com", "google.com") or not p.path.startswith("/maps/embed"):
+        raise ValueError("Map embed must be a Google Maps embed address (https://www.google.com/maps/embed?…). In Google Maps choose Share → Embed a map → Copy HTML and paste it here.")
+    return link
+
+
+def validate_social_links(links) -> list:
+    if not isinstance(links, list):
+        raise ValueError("Social links are not in the expected format.")
+    out = []
+    for item in links:
+        item = item or {}
+        url = str(item.get("url", "")).strip()
+        platform = str(item.get("platform", "")).strip()
+        if not url:
+            continue  # a row left empty is simply dropped
+        if not platform or len(platform) > 30:
+            raise ValueError("Each social link needs a platform name (up to 30 characters).")
+        out.append({"platform": platform, "url": _https_url(f"{platform} link", url, 200)})
+    if len(out) > 8:
+        raise ValueError("You can add up to 8 social links.")
+    return out
+
+
+def validate_rating_value(v):
+    if v is None or not (0 <= float(v) <= 5):
+        raise ValueError("Rating must be between 0 and 5.")
+    return v
+
+
+def validate_review_count_value(v):
+    if v is None or int(v) < 0:
+        raise ValueError("Review count cannot be negative.")
+    return v

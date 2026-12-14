@@ -24,6 +24,14 @@ from validators import (
     validate_person_name,
     validate_schedule,
     build_day_hours,
+    clean_text,
+    validate_clinic_text,
+    normalize_whatsapp_mobile,
+    validate_maps_link,
+    validate_map_embed,
+    validate_social_links,
+    validate_rating_value,
+    validate_review_count_value,
 )
 import uuid
 import secrets
@@ -314,10 +322,46 @@ class ClinicInfo(BaseModel):
     def validate_clinic_phone(cls, v):
         return normalize_indian_phone(v)
 
-    @field_validator("whatsapp")
+        @field_validator("whatsapp")
     @classmethod
     def validate_clinic_whatsapp(cls, v):
-        return normalize_whatsapp_number(v) 
+        return normalize_whatsapp_mobile(v)
+
+    @field_validator("name", "doctor_name", "doctor_title", "category", "area", "address",
+                     "doctor_bio", "hero_headline", "hero_subheadline")
+    @classmethod
+    def validate_clinic_text_fields(cls, v, info):
+        return validate_clinic_text(info.field_name, v)
+
+    @field_validator("email")
+    @classmethod
+    def validate_clinic_email(cls, v):
+        return validate_optional_email(v)
+
+    @field_validator("rating")
+    @classmethod
+    def validate_clinic_rating(cls, v):
+        return validate_rating_value(v)
+
+    @field_validator("review_count")
+    @classmethod
+    def validate_clinic_review_count(cls, v):
+        return validate_review_count_value(v)
+
+    @field_validator("social_links")
+    @classmethod
+    def validate_clinic_social_links(cls, v):
+        return validate_social_links(v)
+
+    @field_validator("google_maps_url")
+    @classmethod
+    def validate_clinic_maps_url(cls, v):
+        return validate_maps_link(v)
+
+    @field_validator("google_maps_embed")
+    @classmethod
+    def validate_clinic_map_embed(cls, v):
+        return validate_map_embed(v)
 
 class TreatmentModel(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
