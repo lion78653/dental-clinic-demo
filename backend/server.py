@@ -322,7 +322,7 @@ class ClinicInfo(BaseModel):
     def validate_clinic_phone(cls, v):
         return normalize_indian_phone(v)
 
-        @field_validator("whatsapp")
+    @field_validator("whatsapp")
     @classmethod
     def validate_clinic_whatsapp(cls, v):
         return normalize_whatsapp_mobile(v)
