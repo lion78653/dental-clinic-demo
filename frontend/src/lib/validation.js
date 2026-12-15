@@ -149,3 +149,80 @@ export const summarizeDay = (h) => {
   const bp = (h.break_periods || [])[0];
   return `${h.opening_time} to ${h.closing_time}${bp ? `, break ${bp.start} to ${bp.end}` : ''}`;
 };
+
+// ---------- Clinic information rules (same wording as backend/validators.py) ----------
+const clinicText = (label, v, min, max, { noBrackets = false, multiline = false } = {}) => {
+  const raw = String(v || '');
+  const s = multiline ? raw.replace(/[ \t]+/g, ' ').trim() : raw.replace(/\s+/g, ' ').trim();
+  if (s.length < min) return `${label} must be at least ${min} characters.`;
+  if (s.length > max) return `${label} is too long (maximum ${max} characters).`;
+  if (/[<>]/.test(s)) return `${label} cannot contain the characters < or >.`;
+  if (noBrackets && /[[\]]/.test(s)) {
+    return `${label} still has placeholder text in [square brackets]. Please replace it with the real value.`;
+  }
+  return '';
+};
+
+export const validateClinicName = (v) => clinicText('Clinic name', v, 2, 60, { noBrackets: true });
+export const validateDoctorName = (v) => clinicText('Doctor name', v, 2, 60, { noBrackets: true });
+export const validateDoctorTitle = (v) => clinicText('Doctor title', v, 2, 50);
+export const validateCategory = (v) => clinicText('Category', v, 2, 40);
+export const validateArea = (v) => clinicText('Area / City', v, 2, 60, { noBrackets: true });
+export const validateAddress = (v) => clinicText('Address', v, 10, 250, { noBrackets: true });
+export const validateBio = (v) => clinicText('Doctor bio', v, 10, 600, { multiline: true });
+
+// Clinic phone: 10 digits, any starting digit (it may be a landline)
+export const validateClinicPhone = (digits) => {
+  if (!digits) return 'Please enter the clinic phone number.';
+  if (digits.length !== 10) return 'Phone number must contain exactly 10 digits.';
+  return '';
+};
+
+// WhatsApp: a mobile, 10 digits starting 6-9
+export const validateWhatsappStart = (digits) =>
+  digits && !'6789'.includes(digits[0]) ? 'WhatsApp number must be a mobile number starting with 6, 7, 8 or 9.' : '';
+
+export const validateWhatsapp = (digits) => {
+  if (!digits) return 'Please enter the WhatsApp number.';
+  const start = validateWhatsappStart(digits);
+  if (start) return start;
+  if (digits.length !== 10) return 'WhatsApp number must contain exactly 10 digits.';
+  return '';
+};
+
+export const validateMapsLink = (v) => {
+  const s = String(v || '').trim();
+  if (!s) return 'Maps link is required.';
+  if (s.length > 500) return 'Maps link is too long (maximum 500 characters).';
+  let u;
+  try { u = new URL(s); } catch { return 'Maps link must start with https://'; }
+  if (u.protocol !== 'https:') return 'Maps link must start with https://';
+  const host = u.hostname.toLowerCase();
+  const ok =
+    host === 'maps.google.com' ||
+    ((host === 'www.google.com' || host === 'google.com') && u.pathname.startsWith('/maps')) ||
+    host === 'maps.app.goo.gl' || host === 'g.page' ||
+    (host === 'goo.gl' && u.pathname.startsWith('/maps'));
+  return ok ? '' : 'Maps link must be a Google Maps address (for example https://maps.app.goo.gl/… or https://www.google.com/maps/…).';
+};
+
+// If the whole <iframe ...> block from Google is pasted, keep just the link inside src="..."
+export const extractEmbedSrc = (v) => {
+  const raw = String(v || '').trim();
+  const m = /src\s*=\s*["']([^"']+)["']/i.exec(raw);
+  return m ? m[1].replace(/&amp;/g, '&').trim() : raw;
+};
+
+export const validateMapEmbed = (v) => {
+  const msg = 'Map embed must be a Google Maps embed address (https://www.google.com/maps/embed?…). In Google Maps choose Share → Embed a map → Copy HTML and paste it here.';
+  const s = extractEmbedSrc(v);
+  if (!s) return 'Map embed is required.';
+  if (s.length > 1000) return 'Map embed link is too long.';
+  let u;
+  try { u = new URL(s); } catch { return msg; }
+  const host = u.hostname.toLowerCase();
+  if (u.protocol !== 'https:' || (host !== 'www.google.com' && host !== 'google.com') || !u.pathname.startsWith('/maps/embed')) {
+    return msg;
+  }
+  return '';
+};

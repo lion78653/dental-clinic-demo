@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 
 const BASE = 'w-full bg-[#FAF8F4] border p-3 rounded-xl text-sm outline-none focus:ring-2';
+const BASE_SMALL = BASE.replace('text-sm', 'text-xs'); // smaller text for the admin forms
 
 // A form box that shows a red message under itself once the visitor has left it,
 // keeps the message until the entry is valid, and re-checks on every keystroke after that.
 export const ValidatedInput = ({
   id, label, value, onChange, validate, earlyValidate, forceShow = false,
   as = 'input', type = 'text', rows = 4, placeholder, maxLength,
-  inputMode, autoComplete, prefix, counter = false,   onPaste, testId, hideLabel = false, inputClassName = '',
+  inputMode, autoComplete, prefix, counter = false,     onPaste, testId, hideLabel = false, inputClassName = '', labelClassName = '', small = false,
 }) => {
   const [touched, setTouched] = useState(false);
   const earlyError = earlyValidate ? earlyValidate(value) : '';
@@ -26,7 +27,7 @@ export const ValidatedInput = ({
     'data-testid': testId,
     'aria-invalid': showError ? 'true' : 'false',
     'aria-describedby': showError ? errId : undefined,
-    className: `${BASE} ${showError ? 'border-red-400 focus:ring-red-300' : 'border-[#D5CFBF] focus:ring-[#4A6B5D]'} ${inputClassName}`,
+    className: `${small ? BASE_SMALL : BASE} ${showError ? 'border-red-400 focus:ring-red-300' : 'border-[#D5CFBF] focus:ring-[#4A6B5D]'} ${inputClassName}`,
   };
 
   const field = as === 'textarea'
@@ -35,7 +36,7 @@ export const ValidatedInput = ({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block text-xs font-bold uppercase tracking-wider text-[#374151]'}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : (labelClassName || 'block text-xs font-bold uppercase tracking-wider text-[#374151]')}>
         {label}
       </label>
       {prefix ? (

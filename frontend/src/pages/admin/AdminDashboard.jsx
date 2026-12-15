@@ -5,6 +5,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useClinic } from '../../context/ClinicContext';
 import { validateScheduleForm, scheduleHasErrors, withDayHours, DAY_NAMES, allDaysSame, summarizeDay } from '../../lib/validation';
 import { AccordionItem } from '../../components/Accordion';
+import { ValidatedInput } from '../../components/ValidatedInput';
+import {
+  validateClinicName, validateDoctorName, validateDoctorTitle, validateCategory, validateArea,
+  validateAddress, validateBio, validateClinicPhone, validateWhatsapp, validateWhatsappStart,
+  validateMapsLink, validateMapEmbed, extractEmbedSrc, cleanPastedPhone,
+} from '../../lib/validation';
 import { 
   Calendar, Clock, CheckCircle2, XCircle, AlertCircle, RefreshCw, 
   Search, Filter, LogOut, Settings, LayoutDashboard, Image as ImageIcon,
@@ -18,6 +24,7 @@ const API = `${BACKEND_URL}/api`;
 const extractTenDigits = (value) => String(value || '').replace(/\D/g, '').slice(-10);
 const FieldError = ({ id, message }) =>
   message ? <p id={id} role="alert" className="text-sm text-red-600">{message}</p> : null;
+const ADMIN_LABEL = 'block text-xs font-bold text-[#374151]';
 // One place to change the size of every dropdown on the Schedule page
 const selectClass = (bad = false, extra = '') =>
   `${extra} bg-white border ${bad ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs font-semibold outline-none`;
@@ -85,6 +92,34 @@ export const AdminDashboard = () => {
   const [editingTreatment, setEditingTreatment] = useState(null);
   const [phoneDigits, setPhoneDigits] = useState('');
   const [whatsappDigits, setWhatsappDigits] = useState('');
+    const [contentSubmitted, setContentSubmitted] = useState(false);
+  const [contentAttempt, setContentAttempt] = useState(0);
+
+  const contentHasErrors = contentData
+    ? [
+        validateClinicName(contentData.name),
+        validateDoctorName(contentData.doctor_name),
+        validateDoctorTitle(contentData.doctor_title),
+        validateCategory(contentData.category),
+        validateArea(contentData.area),
+        validateAddress(contentData.address),
+        validateBio(contentData.doctor_bio),
+        validateClinicPhone(phoneDigits),
+        validateWhatsapp(whatsappDigits),
+        validateMapsLink(contentData.google_maps_url),
+        validateMapEmbed(contentData.google_maps_embed),
+      ].some(Boolean)
+    : false;
+
+  // After a blocked Save, scroll to the first field with a red line
+  useEffect(() => {
+    if (contentAttempt === 0) return;
+    const el = document.querySelector('[data-testid="content-form"] [aria-invalid="true"]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
+    }
+  }, [contentAttempt]);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [newTreatment, setNewTreatment] = useState({
     name: '',
@@ -419,6 +454,11 @@ export const AdminDashboard = () => {
   // Save Content Settings
   const handleSaveContent = async (e) => {
     e.preventDefault();
+        if (contentHasErrors) {
+      setContentSubmitted(true);
+      setContentAttempt((a) => a + 1);
+      return;
+    }
     if ((contentData.social_links || []).some((l) => socialRowError(l))) {
       setSocialShowAll(true);
       setSocialAttempt((a) => a + 1);
@@ -437,6 +477,7 @@ export const AdminDashboard = () => {
       showSuccess('Clinic content updated successfully!');
       setSocialShowAll(false);
       setSocialSeen({});
+      setContentSubmitted(false);
       refreshClinicData();
     } catch (err) {
       const detail = err.response?.data?.detail;
@@ -1588,78 +1629,90 @@ export const AdminDashboard = () => {
               </p>
             </div>
 
-            <form onSubmit={handleSaveContent} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Clinic Brand Name</label>
-                  <input
-                    type="text"
-                    value={contentData.name}
-                    onChange={(e) => setContentData({ ...contentData, name: e.target.value })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Doctor Name</label>
-                  <input
-                    type="text"
-                    value={contentData.doctor_name}
-                    onChange={(e) => setContentData({ ...contentData, doctor_name: e.target.value })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Clinic Phone Number</label>
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-3 bg-[#EFECE4] border border-[#D5CFBF] rounded-xl text-xs font-bold text-[#4B5563] select-none">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      data-testid="content-phone-input"
-                      inputMode="numeric"
-                      maxLength={10}
-                      placeholder="98765 43210"
-                      value={phoneDigits}
-                      onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">WhatsApp Number</label>
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-3 bg-[#EFECE4] border border-[#D5CFBF] rounded-xl text-xs font-bold text-[#4B5563] select-none">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      data-testid="content-whatsapp-input"
-                      inputMode="numeric"
-                      maxLength={10}
-                      placeholder="98765 43210"
-                      value={whatsappDigits}
-                      onChange={(e) => setWhatsappDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#374151]">Clinic Address</label>
-                <input
-                  type="text"
-                  value={contentData.address}
-                  onChange={(e) => setContentData({ ...contentData, address: e.target.value })}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
+            <form onSubmit={handleSaveContent} className="space-y-4" data-testid="content-form">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ValidatedInput
+                  id="content-name" testId="content-name-input" small labelClassName={ADMIN_LABEL}
+                  label="Clinic Brand Name" maxLength={60}
+                  value={contentData.name || ''}
+                  onChange={(v) => setContentData({ ...contentData, name: v })}
+                  validate={validateClinicName} forceShow={contentSubmitted}
+                />
+                <ValidatedInput
+                  id="content-category" testId="content-category-input" small labelClassName={ADMIN_LABEL}
+                  label="Category (shown under the clinic name)" maxLength={40}
+                  placeholder="e.g. Dental Clinic"
+                  value={contentData.category || ''}
+                  onChange={(v) => setContentData({ ...contentData, category: v })}
+                  validate={validateCategory} forceShow={contentSubmitted}
                 />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ValidatedInput
+                  id="content-doctor-name" testId="content-doctor-name-input" small labelClassName={ADMIN_LABEL}
+                  label="Doctor Name" maxLength={60}
+                  value={contentData.doctor_name || ''}
+                  onChange={(v) => setContentData({ ...contentData, doctor_name: v })}
+                  validate={validateDoctorName} forceShow={contentSubmitted}
+                />
+                <ValidatedInput
+                  id="content-doctor-title" testId="content-doctor-title-input" small labelClassName={ADMIN_LABEL}
+                  label="Doctor Title" maxLength={50}
+                  placeholder="e.g. Owner & Head Dentist"
+                  value={contentData.doctor_title || ''}
+                  onChange={(v) => setContentData({ ...contentData, doctor_title: v })}
+                  validate={validateDoctorTitle} forceShow={contentSubmitted}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ValidatedInput
+                  id="content-phone" testId="content-phone-input" small labelClassName={ADMIN_LABEL}
+                  label="Clinic Phone Number" prefix="+91" type="tel" inputMode="numeric" maxLength={10}
+                  placeholder="98765 43210"
+                  value={phoneDigits}
+                  onChange={(v) => setPhoneDigits(v.replace(/\D/g, '').slice(0, 10))}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    setPhoneDigits(cleanPastedPhone(e.clipboardData.getData('text')));
+                  }}
+                  validate={validateClinicPhone} forceShow={contentSubmitted}
+                />
+                <ValidatedInput
+                  id="content-whatsapp" testId="content-whatsapp-input" small labelClassName={ADMIN_LABEL}
+                  label="WhatsApp Number (a mobile)" prefix="+91" type="tel" inputMode="numeric" maxLength={10}
+                  placeholder="98765 43210"
+                  value={whatsappDigits}
+                  onChange={(v) => setWhatsappDigits(v.replace(/\D/g, '').slice(0, 10))}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    setWhatsappDigits(cleanPastedPhone(e.clipboardData.getData('text')));
+                  }}
+                  validate={validateWhatsapp} earlyValidate={validateWhatsappStart} forceShow={contentSubmitted}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <ValidatedInput
+                  id="content-area" testId="content-area-input" small labelClassName={ADMIN_LABEL}
+                  label="Area / City" maxLength={60} placeholder="e.g. Pimpri, Pune"
+                  value={contentData.area || ''}
+                  onChange={(v) => setContentData({ ...contentData, area: v })}
+                  validate={validateArea} forceShow={contentSubmitted}
+                />
+                <p className="text-[10px] text-[#6B7280]">
+                  Write it as “Area, City”. It appears in about 20 places across the site.
+                </p>
+              </div>
+
+              <ValidatedInput
+                id="content-address" testId="content-address-input" small labelClassName={ADMIN_LABEL}
+                label="Clinic Address" maxLength={250}
+                value={contentData.address || ''}
+                onChange={(v) => setContentData({ ...contentData, address: v })}
+                validate={validateAddress} forceShow={contentSubmitted}
+              />
 
               <div className="space-y-4 pt-2 border-t border-[#E8E4DA]">
                 <div className="pt-2">
@@ -1669,41 +1722,39 @@ export const AdminDashboard = () => {
                   </p>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Maps Link (for "Open on Google Maps" buttons)</label>
-                  <input
-                    type="url"
-                    placeholder="https://maps.google.com/?q=..."
-                    value={contentData.google_maps_url}
-                    onChange={(e) => setContentData({ ...contentData, google_maps_url: e.target.value })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                  />
-                </div>
+                <ValidatedInput
+                  id="content-maps-link" testId="content-maps-link-input" small labelClassName={ADMIN_LABEL}
+                  label='Maps Link (for "Open on Google Maps" buttons)' type="url" maxLength={500}
+                  placeholder="https://maps.google.com/?q=..."
+                  value={contentData.google_maps_url || ''}
+                  onChange={(v) => setContentData({ ...contentData, google_maps_url: v })}
+                  validate={validateMapsLink} forceShow={contentSubmitted}
+                />
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#374151]">Embedded Map Code (for the map shown on the Home & Contact pages)</label>
-                  <textarea
-                    rows="2"
-                    placeholder="https://www.google.com/maps/embed?pb=..."
-                    value={contentData.google_maps_embed}
-                    onChange={(e) => setContentData({ ...contentData, google_maps_embed: e.target.value })}
-                    className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                  ></textarea>
+                <div className="space-y-1">
+                  <ValidatedInput
+                    id="content-maps-embed" testId="content-maps-embed-input" small labelClassName={ADMIN_LABEL}
+                    as="textarea" rows={2}
+                    label="Embedded Map Code (for the map shown on the Home & Contact pages)" maxLength={2000}
+                    placeholder="Paste the code from Google Maps here"
+                    value={contentData.google_maps_embed || ''}
+                    onChange={(v) => setContentData({ ...contentData, google_maps_embed: extractEmbedSrc(v) })}
+                    validate={validateMapEmbed} forceShow={contentSubmitted}
+                  />
                   <p className="text-[10px] text-[#6B7280]">
-                    Get this from Google Maps: search your clinic → Share → Embed a map → Copy HTML, then paste just the link inside <code>src="..."</code> here.
+                    In Google Maps: search your clinic → Share → Embed a map → Copy HTML, then paste the whole code here. We keep just the link.
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#374151]">Doctor Bio / Philosophy</label>
-                <textarea
-                  rows="3"
-                  value={contentData.doctor_bio}
-                  onChange={(e) => setContentData({ ...contentData, doctor_bio: e.target.value })}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-3 rounded-xl text-xs outline-none"
-                ></textarea>
-              </div>
+              <ValidatedInput
+                id="content-bio" testId="content-bio-input" small labelClassName={ADMIN_LABEL}
+                as="textarea" rows={4} counter
+                label="Doctor Bio / Philosophy" maxLength={600}
+                value={contentData.doctor_bio || ''}
+                onChange={(v) => setContentData({ ...contentData, doctor_bio: v })}
+                validate={validateBio} forceShow={contentSubmitted}
+              />
 
               <div className="space-y-2 pt-2 border-t border-[#E8E4DA]">
                 <label className="block text-xs font-bold text-[#374151] pt-2">Social Links</label>

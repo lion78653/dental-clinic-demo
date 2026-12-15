@@ -246,9 +246,15 @@ def clean_text(label: str, v, min_len: int, max_len: int, multiline: bool = Fals
     return v
 
 
+NO_PLACEHOLDER_FIELDS = {"name", "doctor_name", "area", "address"}
+
+
 def validate_clinic_text(field_name: str, v) -> str:
     label, lo, hi, multiline = CLINIC_TEXT_RULES[field_name]
-    return clean_text(label, v, lo, hi, multiline)
+    value = clean_text(label, v, lo, hi, multiline)
+    if field_name in NO_PLACEHOLDER_FIELDS and ("[" in value or "]" in value):
+        raise ValueError(f"{label} still has placeholder text in [square brackets]. Please replace it with the real value.")
+    return value
 
 
 def normalize_whatsapp_mobile(v: str) -> str:
