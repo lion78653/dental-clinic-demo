@@ -32,6 +32,7 @@ from validators import (
     validate_social_links,
     validate_rating_value,
     validate_review_count_value,
+    validate_treatment_data
 )
 import uuid
 import secrets
@@ -890,18 +891,34 @@ async def update_admin_content(payload: ClinicInfo, user: dict = Depends(get_cur
 
 # --- Admin Treatments Management ---
 
+def checked_treatment(payload: TreatmentModel) -> dict:
+    try:
+        return validate_treatment_data(payload.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+async def ensure_unique_slug(slug: str, exclude_id: Optional[str] = None):
+    query = {"slug": slug}
+    if exclude_id:
+        query["id"] = {"$ne": exclude_id}
+    if await db.treatments.find_one(query, {"_id": 1}):
+        raise HTTPException(status_code=400, detail="This web address is already used by another treatment. Please choose a different one.")
+
 @api_router.post("/admin/treatments")
 async def add_treatment(payload: TreatmentModel, user: dict = Depends(get_current_user)):
-    data = payload.model_dump()
+    data = checked_treatment(payload)
+    await ensure_unique_slug(data["slug"])
     await db.treatments.insert_one(data)
     data.pop("_id", None)
     return {"success": True, "treatment": data}
 
 @api_router.put("/admin/treatments/{treatment_id}")
 async def update_treatment(treatment_id: str, payload: TreatmentModel, user: dict = Depends(get_current_user)):
-    data = payload.model_dump()
+    data = checked_treatment(payload)
+    await ensure_unique_slug(data["slug"], exclude_id=treatment_id)
     data["id"] = treatment_id
-    res = await db.treatments.update_one({"id": treatment_id}, {"$set": data}, upsert=True)
+    await db.treatments.update_one({"id": treatment_id}, {"$set": data}, upsert=True)
     return {"success": True, "treatment": data}
 
 @api_router.delete("/admin/treatments/{treatment_id}")

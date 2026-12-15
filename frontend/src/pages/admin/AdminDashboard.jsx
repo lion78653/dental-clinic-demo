@@ -6,6 +6,7 @@ import { useClinic } from '../../context/ClinicContext';
 import { validateScheduleForm, scheduleHasErrors, withDayHours, DAY_NAMES, allDaysSame, summarizeDay } from '../../lib/validation';
 import { AccordionItem } from '../../components/Accordion';
 import { ValidatedInput } from '../../components/ValidatedInput';
+import { validateTreatmentForm } from '../../lib/validation';
 import {
   validateClinicName, validateDoctorName, validateDoctorTitle, validateCategory, validateArea,
   validateAddress, validateBio, validateClinicPhone, validateWhatsapp, validateWhatsappStart,
@@ -124,7 +125,7 @@ export const AdminDashboard = () => {
   const [newTreatment, setNewTreatment] = useState({
     name: '',
     slug: '',
-    category: 'General Dentistry',
+    category: '',
     short_description: '',
     full_description: '',
     image_url: '',
@@ -135,6 +136,12 @@ export const AdminDashboard = () => {
   });
   const [treatmentFile, setTreatmentFile] = useState(null);
   const [savingTreatment, setSavingTreatment] = useState(false);
+  const [treatSubmitted, setTreatSubmitted] = useState(false);
+  const [treatAttempt, setTreatAttempt] = useState(0);
+  const [treatOpen, setTreatOpen] = useState('basics');
+  const [catTouched, setCatTouched] = useState(false);
+  const [photoTouched, setPhotoTouched] = useState(false);
+  const [rowSeen, setRowSeen] = useState({});
   const treatmentFormRef = useRef(null);
   const testimonialFormRef = useRef(null);
 
@@ -570,18 +577,41 @@ export const AdminDashboard = () => {
 
   const resetTreatmentForm = () => {
     setNewTreatment({
-      name: '', slug: '', category: 'General Dentistry', short_description: '',
+      name: '', slug: '', category: '', short_description: '',
       full_description: '', image_url: '', duration: '30 mins', is_featured: true,
       highlights: [''], faqs: [{ q: '', a: '' }]
     });
-    setTreatmentFile(null);
+        setTreatmentFile(null);
     setSlugManuallyEdited(false);
+    setTreatSubmitted(false);
+    setCatTouched(false);
+    setPhotoTouched(false);
+    setRowSeen({});
+    setTreatOpen('basics');
   };
 
+    const treatErrors = validateTreatmentForm(newTreatment, {
+    editing: !!editingTreatment,
+    file: treatmentFile,
+    slugTaken: treatmentsList.some((t) => t.slug === newTreatment.slug && t.id !== editingTreatment),
+  });
+
+  // After a blocked Save: open the first section with a problem and scroll to it
+  useEffect(() => {
+    if (treatAttempt === 0) return;
+    const el = document.querySelector('[data-testid="treatment-form"] [aria-invalid="true"]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
+    }
+  }, [treatAttempt]);
+  
   const handleSaveTreatment = async (e) => {
     e.preventDefault();
-    if (!editingTreatment && !treatmentFile) {
-      showError('Please choose a treatment photo to upload');
+    if (treatErrors.hasErrors) {
+      setTreatSubmitted(true);
+      setTreatOpen(treatErrors.firstSection);
+      setTreatAttempt((a) => a + 1);
       return;
     }
     setSavingTreatment(true);
@@ -640,6 +670,11 @@ export const AdminDashboard = () => {
     });
     setTreatmentFile(null);
     setSlugManuallyEdited(true);
+    setTreatSubmitted(false);
+    setCatTouched(false);
+    setPhotoTouched(false);
+    setRowSeen({});
+    setTreatOpen('basics');
     setTimeout(() => {
       treatmentFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 0);
@@ -1868,141 +1903,239 @@ export const AdminDashboard = () => {
               <h3 className="font-serif text-lg font-bold text-[#1F2937]">
                 {editingTreatment ? 'Edit Treatment' : 'Add New Treatment'}
               </h3>
-              <form onSubmit={handleSaveTreatment} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Treatment Name (e.g. Root Canal Treatment)"
-                    value={newTreatment.name}
-                    onChange={(e) => handleTreatmentNameChange(e.target.value)}
-                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="URL Slug (e.g. root-canal-treatment)"
-                    value={newTreatment.slug}
-                    onChange={(e) => {
-                      setSlugManuallyEdited(true);
-                      setNewTreatment({ ...newTreatment, slug: slugify(e.target.value) });
-                    }}
-                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                  />
-                </div>
+                            <form onSubmit={handleSaveTreatment} noValidate className="space-y-3" data-testid="treatment-form">
+                <AccordionItem
+                  id="treat-basics"
+                  title="Basics"
+                  summary={`${newTreatment.name || 'New treatment'}${newTreatment.category ? ' · ' + newTreatment.category : ''}`}
+                  open={treatOpen === 'basics'}
+                  onToggle={() => setTreatOpen(treatOpen === 'basics' ? '' : 'basics')}
+                  hasError={treatSubmitted && treatErrors.sectionErrors.basics}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <ValidatedInput
+                      id="treat-name" testId="treatment-name-input" small labelClassName={ADMIN_LABEL}
+                      label="Treatment Name" maxLength={60} placeholder="e.g. Root Canal Treatment"
+                      value={newTreatment.name} onChange={handleTreatmentNameChange}
+                      validate={() => treatErrors.name} forceShow={treatSubmitted}
+                    />
+                    <ValidatedInput
+                      id="treat-slug" testId="treatment-slug-input" small labelClassName={ADMIN_LABEL}
+                      label="URL Slug" maxLength={50} placeholder="e.g. root-canal-treatment"
+                      value={newTreatment.slug}
+                      onChange={(v) => {
+                        setSlugManuallyEdited(true);
+                        setNewTreatment({ ...newTreatment, slug: slugify(v) });
+                      }}
+                      validate={() => treatErrors.slug} forceShow={treatSubmitted}
+                    />
+                  </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <select
-                    required
-                    value={newTreatment.category}
-                    onChange={(e) => setNewTreatment({ ...newTreatment, category: e.target.value })}
-                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                  >
-                    <option value="" disabled>Select Category...</option>
-                    {TREATMENT_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={newTreatment.duration}
-                    onChange={(e) => setNewTreatment({ ...newTreatment, duration: e.target.value })}
-                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                  >
-                    {DURATION_OPTIONS.map((label) => (
-                      <option key={label} value={label}>{label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <textarea
-                  rows="2"
-                  required
-                  placeholder="Short description (shown on treatment cards)..."
-                  value={newTreatment.short_description}
-                  onChange={(e) => setNewTreatment({ ...newTreatment, short_description: e.target.value })}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                ></textarea>
-
-                <textarea
-                  rows="4"
-                  required
-                  placeholder="Full description (shown on the treatment's own page)..."
-                  value={newTreatment.full_description}
-                  onChange={(e) => setNewTreatment({ ...newTreatment, full_description: e.target.value })}
-                  className="w-full bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                ></textarea>
-
-                <div>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    required={!editingTreatment}
-                    onChange={(e) => setTreatmentFile(e.target.files?.[0] || null)}
-                    className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none file:mr-3 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:bg-[#4A6B5D] file:text-white"
-                  />
-                  {editingTreatment && (
-                    <p className="text-[10px] text-[#6B7280] mt-1">
-                      Leave the file picker empty to keep the current photo, or choose a new file to replace it.
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-[#374151]">Highlights (key selling points)</label>
-                  {newTreatment.highlights.map((h, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder={`Highlight ${idx + 1} (e.g. Pain-free procedure)`}
-                        value={h}
-                        onChange={(e) => handleHighlightChange(idx, e.target.value)}
-                        className="flex-1 bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                      />
-                      {newTreatment.highlights.length > 1 && (
-                        <button type="button" onClick={() => removeHighlightRow(idx)} className="text-[#9CA3AF] hover:text-[#EF4444] p-1">
-                          <XCircle className="w-4 h-4" />
-                        </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className={ADMIN_LABEL}>Category</label>
+                      <select
+                        value={newTreatment.category}
+                        onChange={(e) => setNewTreatment({ ...newTreatment, category: e.target.value })}
+                        onBlur={() => setCatTouched(true)}
+                        aria-invalid={(treatSubmitted || catTouched) && treatErrors.category ? 'true' : 'false'}
+                        className={selectClass((treatSubmitted || catTouched) && !!treatErrors.category, 'w-full')}
+                      >
+                        <option value="" disabled>Select category...</option>
+                        {TREATMENT_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                      {(treatSubmitted || catTouched) && (
+                        <FieldError id="treat-category-error" message={treatErrors.category} />
                       )}
                     </div>
-                  ))}
-                  <button type="button" onClick={addHighlightRow} className="text-xs font-bold text-[#4A6B5D] hover:underline">
-                    + Add Highlight
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-[#374151]">FAQs</label>
-                  {newTreatment.faqs.map((f, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-[#FAF8F4] border border-[#E8E4DA] space-y-2">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          placeholder="Question"
-                          value={f.q}
-                          onChange={(e) => handleFaqChange(idx, 'q', e.target.value)}
-                          className="flex-1 bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                        />
-                        {newTreatment.faqs.length > 1 && (
-                          <button type="button" onClick={() => removeFaqRow(idx)} className="text-[#9CA3AF] hover:text-[#EF4444] p-1">
-                            <XCircle className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                      <textarea
-                        rows="2"
-                        placeholder="Answer"
-                        value={f.a}
-                        onChange={(e) => handleFaqChange(idx, 'a', e.target.value)}
-                        className="w-full bg-white border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                      ></textarea>
+                    <div className="space-y-1.5">
+                      <label className={ADMIN_LABEL}>Duration</label>
+                      <select
+                        value={newTreatment.duration}
+                        onChange={(e) => setNewTreatment({ ...newTreatment, duration: e.target.value })}
+                        className={selectClass(false, 'w-full')}
+                      >
+                        {(DURATION_OPTIONS.includes(newTreatment.duration)
+                          ? DURATION_OPTIONS
+                          : [newTreatment.duration, ...DURATION_OPTIONS]
+                        ).filter(Boolean).map((label) => (
+                          <option key={label} value={label}>{label}</option>
+                        ))}
+                      </select>
                     </div>
-                  ))}
-                  <button type="button" onClick={addFaqRow} className="text-xs font-bold text-[#4A6B5D] hover:underline">
-                    + Add FAQ
-                  </button>
-                </div>
+                  </div>
 
-                <div className="flex justify-end gap-2">
+                  <div className="space-y-1.5">
+                    <label className={ADMIN_LABEL}>Treatment Photo{editingTreatment ? '' : ' *'}</label>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      data-testid="treatment-photo-input"
+                      onChange={(e) => {
+                        setTreatmentFile(e.target.files?.[0] || null);
+                        setPhotoTouched(true);
+                      }}
+                      aria-invalid={(treatSubmitted || photoTouched) && treatErrors.photo ? 'true' : 'false'}
+                      className={`w-full bg-white border ${(treatSubmitted || photoTouched) && treatErrors.photo ? 'border-red-400' : 'border-[#D5CFBF]'} p-2 rounded-lg text-xs outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#E8EFEA] file:text-[#2F4A3F]`}
+                    />
+                    {editingTreatment && (
+                      <p className="text-[10px] text-[#6B7280]">
+                        Leave the file picker empty to keep the current photo, or choose a new file to replace it.
+                      </p>
+                    )}
+                    {(treatSubmitted || photoTouched) && (
+                      <FieldError id="treat-photo-error" message={treatErrors.photo} />
+                    )}
+                  </div>
+                </AccordionItem>
+
+                <AccordionItem
+                  id="treat-descriptions"
+                  title="Descriptions"
+                  summary={`Short ${String(newTreatment.short_description || '').length}/160 · Full ${String(newTreatment.full_description || '').length}/500`}
+                  open={treatOpen === 'descriptions'}
+                  onToggle={() => setTreatOpen(treatOpen === 'descriptions' ? '' : 'descriptions')}
+                  hasError={treatSubmitted && treatErrors.sectionErrors.descriptions}
+                >
+                  <ValidatedInput
+                    id="treat-short" testId="treatment-short-input" small labelClassName={ADMIN_LABEL}
+                    as="textarea" rows={2} counter maxLength={160}
+                    label="Short Description (shown on treatment cards)"
+                    value={newTreatment.short_description}
+                    onChange={(v) => setNewTreatment({ ...newTreatment, short_description: v })}
+                    validate={() => treatErrors.short} forceShow={treatSubmitted}
+                  />
+                  <ValidatedInput
+                    id="treat-full" testId="treatment-full-input" small labelClassName={ADMIN_LABEL}
+                    as="textarea" rows={4} counter maxLength={500}
+                    label="Full Description (shown on the treatment's own page)"
+                    value={newTreatment.full_description}
+                    onChange={(v) => setNewTreatment({ ...newTreatment, full_description: v })}
+                    validate={() => treatErrors.full} forceShow={treatSubmitted}
+                  />
+                </AccordionItem>
+
+                <AccordionItem
+                  id="treat-highlights"
+                  title="Highlights"
+                  summary={`${newTreatment.highlights.filter((h) => String(h).trim()).length} added`}
+                  open={treatOpen === 'highlights'}
+                  onToggle={() => setTreatOpen(treatOpen === 'highlights' ? '' : 'highlights')}
+                  hasError={treatSubmitted && treatErrors.sectionErrors.highlights}
+                >
+                  {newTreatment.highlights.map((h, idx) => {
+                    const err = treatErrors.highlights[idx];
+                    const show = !!err && (treatSubmitted || rowSeen[`h${idx}`]);
+                    return (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            maxLength={60}
+                            placeholder={`Highlight ${idx + 1} (e.g. Pain-free procedure)`}
+                            value={h}
+                            onChange={(e) => handleHighlightChange(idx, e.target.value)}
+                            onBlur={() => setRowSeen((s) => ({ ...s, [`h${idx}`]: true }))}
+                            aria-invalid={show ? 'true' : 'false'}
+                            className={`flex-1 bg-white border ${show ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs outline-none`}
+                          />
+                          {newTreatment.highlights.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                removeHighlightRow(idx);
+                                setRowSeen({});
+                              }}
+                              className="text-[#9CA3AF] hover:text-[#EF4444] p-1"
+                              title="Remove this highlight"
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                        {show && <FieldError id={`treat-highlight-${idx}-error`} message={err} />}
+                      </div>
+                    );
+                  })}
+                  <FieldError id="treat-highlights-total-error" message={treatErrors.highlightsTotal} />
+                  <button
+                    type="button"
+                    disabled={newTreatment.highlights.length >= 8}
+                    onClick={addHighlightRow}
+                    className={`text-xs font-bold ${newTreatment.highlights.length >= 8 ? 'text-[#9CA3AF] cursor-not-allowed' : 'text-[#4A6B5D] hover:underline'}`}
+                  >
+                    {newTreatment.highlights.length >= 8 ? 'Maximum 8 highlights' : '+ Add Highlight'}
+                  </button>
+                </AccordionItem>
+
+                <AccordionItem
+                  id="treat-faqs"
+                  title="FAQs"
+                  summary={`${newTreatment.faqs.filter((f) => String(f.q).trim() || String(f.a).trim()).length} added`}
+                  open={treatOpen === 'faqs'}
+                  onToggle={() => setTreatOpen(treatOpen === 'faqs' ? '' : 'faqs')}
+                  hasError={treatSubmitted && treatErrors.sectionErrors.faqs}
+                >
+                  {newTreatment.faqs.map((f, idx) => {
+                    const err = treatErrors.faqs[idx] || { q: '', a: '' };
+                    const showQ = !!err.q && (treatSubmitted || rowSeen[`fq${idx}`]);
+                    const showA = !!err.a && (treatSubmitted || rowSeen[`fa${idx}`]);
+                    return (
+                      <div key={idx} className="p-3 rounded-xl bg-white border border-[#E8E4DA] space-y-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            maxLength={120}
+                            placeholder="Question"
+                            value={f.q}
+                            onChange={(e) => handleFaqChange(idx, 'q', e.target.value)}
+                            onBlur={() => setRowSeen((s) => ({ ...s, [`fq${idx}`]: true }))}
+                            aria-invalid={showQ ? 'true' : 'false'}
+                            className={`flex-1 bg-[#FAF8F4] border ${showQ ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs outline-none`}
+                          />
+                          {newTreatment.faqs.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                removeFaqRow(idx);
+                                setRowSeen({});
+                              }}
+                              className="text-[#9CA3AF] hover:text-[#EF4444] p-1"
+                              title="Remove this FAQ"
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                        {showQ && <FieldError id={`treat-faq-${idx}-q-error`} message={err.q} />}
+                        <textarea
+                          rows="2"
+                          maxLength={400}
+                          placeholder="Answer"
+                          value={f.a}
+                          onChange={(e) => handleFaqChange(idx, 'a', e.target.value)}
+                          onBlur={() => setRowSeen((s) => ({ ...s, [`fa${idx}`]: true }))}
+                          aria-invalid={showA ? 'true' : 'false'}
+                          className={`w-full bg-[#FAF8F4] border ${showA ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs outline-none`}
+                        ></textarea>
+                        {showA && <FieldError id={`treat-faq-${idx}-a-error`} message={err.a} />}
+                      </div>
+                    );
+                  })}
+                  <FieldError id="treat-faqs-total-error" message={treatErrors.faqsTotal} />
+                  <button
+                    type="button"
+                    disabled={newTreatment.faqs.length >= 8}
+                    onClick={addFaqRow}
+                    className={`text-xs font-bold ${newTreatment.faqs.length >= 8 ? 'text-[#9CA3AF] cursor-not-allowed' : 'text-[#4A6B5D] hover:underline'}`}
+                  >
+                    {newTreatment.faqs.length >= 8 ? 'Maximum 8 FAQs' : '+ Add FAQ'}
+                  </button>
+                </AccordionItem>
+
+                <div className="flex justify-end gap-2 pt-1">
                   {editingTreatment && (
                     <button
                       type="button"

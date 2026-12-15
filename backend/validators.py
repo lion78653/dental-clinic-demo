@@ -343,3 +343,69 @@ def validate_review_count_value(v):
     if v is None or int(v) < 0:
         raise ValueError("Review count cannot be negative.")
     return v
+
+    # ---------------- Treatment rules ----------------
+TREATMENT_CATEGORIES = [
+    "Preventive & Diagnostic",
+    "Restorative & General Dentistry",
+    "Cosmetic & Smile Enhancement",
+    "Orthodontics & Aligners",
+    "Advanced & Surgical Care",
+    "Paediatric (Kids) Dentistry",
+]
+SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def validate_treatment_data(data: dict) -> dict:
+    out = dict(data)
+    out["name"] = clean_text("Treatment name", data.get("name"), 3, 60)
+
+    slug = str(data.get("slug") or "").strip().lower()
+    if len(slug) < 3 or len(slug) > 50 or not SLUG_PATTERN.match(slug):
+        raise ValueError("Web address must be 3 to 50 characters: lowercase letters, numbers and single hyphens, with no hyphen at either end.")
+    out["slug"] = slug
+
+    category = str(data.get("category") or "").strip()
+    if category not in TREATMENT_CATEGORIES:
+        raise ValueError("Please choose a category from the list.")
+    out["category"] = category
+
+    out["short_description"] = clean_text("Short description", data.get("short_description"), 10, 160)
+    out["full_description"] = clean_text("Full description", data.get("full_description"), 20, 500, multiline=True)
+
+    duration = str(data.get("duration") or "").strip()
+    if len(duration) > 40:
+        raise ValueError("Duration text is too long (maximum 40 characters).")
+    out["duration"] = duration
+
+    image = str(data.get("image_url") or "").strip()
+    if not image:
+        raise ValueError("A treatment photo is required.")
+    if len(image) > 500:
+        raise ValueError("Photo link is too long (maximum 500 characters).")
+    p = urlparse(image)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        raise ValueError("Photo link must be a valid web address.")
+    out["image_url"] = image
+
+    highlights = [str(h).strip() for h in (data.get("highlights") or []) if str(h).strip()]
+    if len(highlights) > 8:
+        raise ValueError("You can add up to 8 highlights.")
+    out["highlights"] = [clean_text("Highlight", h, 2, 60) for h in highlights]
+
+    faqs = []
+    for f in data.get("faqs") or []:
+        q = str((f or {}).get("q", "")).strip()
+        a = str((f or {}).get("a", "")).strip()
+        if not q and not a:
+            continue
+        if not q or not a:
+            raise ValueError("Each FAQ needs both a question and an answer.")
+        faqs.append({
+            "q": clean_text("Question", q, 5, 120),
+            "a": clean_text("Answer", a, 5, 400, multiline=True),
+        })
+    if len(faqs) > 8:
+        raise ValueError("You can add up to 8 FAQs.")
+    out["faqs"] = faqs
+    return out

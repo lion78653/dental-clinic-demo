@@ -226,3 +226,68 @@ export const validateMapEmbed = (v) => {
   }
   return '';
 };
+
+// ---------- Treatment rules (same wording as backend/validators.py) ----------
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+export const validateTreatmentForm = (t, { editing, file, slugTaken }) => {
+  const e = { highlights: [], faqs: [] };
+
+  e.name = clinicText('Treatment name', t.name, 3, 60);
+
+  const slug = String(t.slug || '');
+  if (!slug) e.slug = 'Please enter the web address (slug).';
+  else if (slug.length < 3 || slug.length > 50 || !SLUG_PATTERN.test(slug)) {
+    e.slug = 'Web address must be 3 to 50 characters: lowercase letters, numbers and single hyphens, with no hyphen at either end.';
+  } else if (slugTaken) e.slug = 'This web address is already used by another treatment. Please choose a different one.';
+  else e.slug = '';
+
+  e.category = t.category ? '' : 'Please choose a category.';
+  e.duration = String(t.duration || '').length > 40 ? 'Duration text is too long (maximum 40 characters).' : '';
+
+  if (file) {
+    if (!PHOTO_TYPES.includes(file.type)) e.photo = 'Photo must be a JPG, PNG, WEBP or GIF image.';
+    else if (file.size > 5 * 1024 * 1024) e.photo = 'Photo is too large (maximum 5 MB).';
+    else e.photo = '';
+  } else {
+    e.photo = editing ? '' : 'Please choose a treatment photo to upload.';
+  }
+
+  e.short = clinicText('Short description', t.short_description, 10, 160);
+  e.full = clinicText('Full description', t.full_description, 20, 500, { multiline: true });
+
+  // A single empty row is simply ignored; an empty row among others is an error, so it can be removed
+  const hRows = t.highlights || [];
+  hRows.forEach((h, i) => {
+    const s = String(h || '').trim();
+    if (!s) e.highlights[i] = hRows.length > 1 ? 'This highlight is empty. Please type it, or remove the row.' : '';
+    else e.highlights[i] = clinicText('Highlight', s, 2, 60);
+  });
+  e.highlightsTotal = hRows.length > 8 ? 'You can add up to 8 highlights.' : '';
+
+  const fRows = t.faqs || [];
+  fRows.forEach((f, i) => {
+    const q = String((f && f.q) || '').trim();
+    const a = String((f && f.a) || '').trim();
+    const row = { q: '', a: '' };
+    if (!q && !a) {
+      if (fRows.length > 1) row.q = 'This FAQ is empty. Please fill it in, or remove it.';
+    } else {
+      row.q = q ? clinicText('Question', q, 5, 120) : 'Please enter the question.';
+      row.a = a ? clinicText('Answer', a, 5, 400, { multiline: true }) : 'Please enter the answer.';
+    }
+    e.faqs[i] = row;
+  });
+  e.faqsTotal = fRows.length > 8 ? 'You can add up to 8 FAQs.' : '';
+
+  e.sectionErrors = {
+    basics: !!(e.name || e.slug || e.category || e.duration || e.photo),
+    descriptions: !!(e.short || e.full),
+    highlights: e.highlights.some(Boolean) || !!e.highlightsTotal,
+    faqs: e.faqs.some((r) => r && (r.q || r.a)) || !!e.faqsTotal,
+  };
+  e.firstSection = ['basics', 'descriptions', 'highlights', 'faqs'].find((k) => e.sectionErrors[k]) || '';
+  e.hasErrors = !!e.firstSection;
+  return e;
+};
