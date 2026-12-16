@@ -32,7 +32,8 @@ from validators import (
     validate_social_links,
     validate_rating_value,
     validate_review_count_value,
-    validate_treatment_data
+    validate_treatment_data,
+    TREATMENT_CATEGORIES
 )
 import uuid
 import secrets
@@ -891,6 +892,18 @@ async def update_admin_content(payload: ClinicInfo, user: dict = Depends(get_cur
 
 # --- Admin Treatments Management ---
 
+def _norm_cat(s: str) -> str:
+    return re.sub(r"\s*&\s*", " & ", re.sub(r"\s+", " ", str(s or ""))).strip().lower()
+
+
+async def canonical_category(category: str) -> str:
+    """If the name matches an existing category (ignoring capitals and spacing), use the existing spelling."""
+    known = list(TREATMENT_CATEGORIES) + [c for c in await db.treatments.distinct("category") if c]
+    for k in known:
+        if _norm_cat(k) == _norm_cat(category):
+            return k
+    return category
+
 def checked_treatment(payload: TreatmentModel) -> dict:
     try:
         return validate_treatment_data(payload.model_dump())
@@ -908,6 +921,7 @@ async def ensure_unique_slug(slug: str, exclude_id: Optional[str] = None):
 @api_router.post("/admin/treatments")
 async def add_treatment(payload: TreatmentModel, user: dict = Depends(get_current_user)):
     data = checked_treatment(payload)
+    data["category"] = await canonical_category(data["category"])
     await ensure_unique_slug(data["slug"])
     await db.treatments.insert_one(data)
     data.pop("_id", None)
@@ -916,6 +930,7 @@ async def add_treatment(payload: TreatmentModel, user: dict = Depends(get_curren
 @api_router.put("/admin/treatments/{treatment_id}")
 async def update_treatment(treatment_id: str, payload: TreatmentModel, user: dict = Depends(get_current_user)):
     data = checked_treatment(payload)
+    data["category"] = await canonical_category(data["category"])
     await ensure_unique_slug(data["slug"], exclude_id=treatment_id)
     data["id"] = treatment_id
     await db.treatments.update_one({"id": treatment_id}, {"$set": data}, upsert=True)

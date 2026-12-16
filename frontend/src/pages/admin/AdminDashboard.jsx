@@ -7,6 +7,7 @@ import { validateScheduleForm, scheduleHasErrors, withDayHours, DAY_NAMES, allDa
 import { AccordionItem } from '../../components/Accordion';
 import { ValidatedInput } from '../../components/ValidatedInput';
 import { validateTreatmentForm } from '../../lib/validation';
+import { CATEGORY_ORDER, categoriesFrom, normalizeCategory } from '../../lib/categories';
 import {
   validateClinicName, validateDoctorName, validateDoctorTitle, validateCategory, validateArea,
   validateAddress, validateBio, validateClinicPhone, validateWhatsapp, validateWhatsappStart,
@@ -142,6 +143,11 @@ export const AdminDashboard = () => {
   const [catTouched, setCatTouched] = useState(false);
   const [photoTouched, setPhotoTouched] = useState(false);
   const [rowSeen, setRowSeen] = useState({});
+  const [treatPanelOpen, setTreatPanelOpen] = useState(false);
+  const [treatSearch, setTreatSearch] = useState('');
+  const [treatCat, setTreatCat] = useState('All');
+  const [newCatMode, setNewCatMode] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
   const treatmentFormRef = useRef(null);
   const testimonialFormRef = useRef(null);
 
@@ -581,16 +587,42 @@ export const AdminDashboard = () => {
       full_description: '', image_url: '', duration: '30 mins', is_featured: true,
       highlights: [''], faqs: [{ q: '', a: '' }]
     });
-        setTreatmentFile(null);
+    setTreatmentFile(null);
     setSlugManuallyEdited(false);
     setTreatSubmitted(false);
     setCatTouched(false);
     setPhotoTouched(false);
     setRowSeen({});
     setTreatOpen('basics');
+    setNewCatMode(false);
+    setNewCatName('');
   };
 
-    const treatErrors = validateTreatmentForm(newTreatment, {
+    const usedCategories = categoriesFrom(treatmentsList);
+  const categoryOptions = [...CATEGORY_ORDER, ...usedCategories.filter((c) => !CATEGORY_ORDER.includes(c))];
+  const visibleTreatments = treatmentsList.filter((t) => {
+    const q = treatSearch.trim().toLowerCase();
+    const matchesCat = treatCat === 'All' || t.category === treatCat;
+    const matchesText = !q || [t.name, t.short_description, t.category].some((x) => String(x || '').toLowerCase().includes(q));
+    return matchesCat && matchesText;
+  });
+
+  // While the panel is open the page behind it stays still, and Esc closes it
+  useEffect(() => {
+    if (!treatPanelOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') setTreatPanelOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [treatPanelOpen]);  
+  
+  const treatErrors = validateTreatmentForm(newTreatment, {
     editing: !!editingTreatment,
     file: treatmentFile,
     slugTaken: treatmentsList.some((t) => t.slug === newTreatment.slug && t.id !== editingTreatment),
@@ -646,6 +678,7 @@ export const AdminDashboard = () => {
 
       resetTreatmentForm();
       setEditingTreatment(null);
+      setTreatPanelOpen(false);
       loadDashboardData();
     } catch (err) {
       showError(err.response?.data?.detail || 'Failed to save treatment');
@@ -675,14 +708,21 @@ export const AdminDashboard = () => {
     setPhotoTouched(false);
     setRowSeen({});
     setTreatOpen('basics');
-    setTimeout(() => {
-      treatmentFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 0);
+    setNewCatMode(false);
+    setNewCatName('');
+    setTreatPanelOpen(true);
   };
 
-  const handleCancelEditTreatment = () => {
+    const handleCancelEditTreatment = () => {
     setEditingTreatment(null);
     resetTreatmentForm();
+    setTreatPanelOpen(false);
+  };
+
+  const openAddTreatment = () => {
+    setEditingTreatment(null);
+    resetTreatmentForm();
+    setTreatPanelOpen(true);
   };
 
   const handleDeleteTreatment = async (id) => {
@@ -1892,18 +1932,76 @@ export const AdminDashboard = () => {
                 {/* TAB 5: TREATMENTS CMS */}
         {activeTab === 'treatments' && (
           <div className="space-y-6" data-testid="admin-treatments-tab">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Treatments Manager ({treatmentsList.length})</h2>
-                <p className="text-xs text-[#6B7280]">Manage services and replace treatment images.</p>
+                <p className="text-xs text-[#6B7280]">Tap a treatment to edit it.</p>
               </div>
+              <button
+                type="button"
+                onClick={openAddTreatment}
+                data-testid="add-treatment-btn"
+                className="flex-shrink-0 bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Treatment</span>
+              </button>
             </div>
 
-            <div ref={treatmentFormRef} className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-[#E8E4DA] shadow-sm space-y-4">
-              <h3 className="font-serif text-lg font-bold text-[#1F2937]">
-                {editingTreatment ? 'Edit Treatment' : 'Add New Treatment'}
-              </h3>
-                            <form onSubmit={handleSaveTreatment} noValidate className="space-y-3" data-testid="treatment-form">
+            <input
+              type="search"
+              data-testid="treatment-search-input"
+              placeholder="Search treatments..."
+              value={treatSearch}
+              onChange={(e) => setTreatSearch(e.target.value)}
+              className="w-full bg-white border border-[#D5CFBF] px-3 py-2.5 rounded-xl text-sm outline-none"
+            />
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1" data-testid="treatment-category-chips">
+              {['All', ...usedCategories].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setTreatCat(cat)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                    treatCat === cat
+                      ? 'bg-[#4A6B5D] text-white shadow-sm'
+                      : 'bg-white border border-[#E8E4DA] text-[#4B5563] hover:bg-[#F3F0E6]'
+                  }`}
+                >
+                  {cat} ({cat === 'All' ? treatmentsList.length : treatmentsList.filter((t) => t.category === cat).length})
+                </button>
+              ))}
+            </div>
+
+            {treatPanelOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40"
+                onClick={() => setTreatPanelOpen(false)}
+              >
+                <div
+                  ref={treatmentFormRef}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="treatment-panel-title"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full md:max-w-3xl h-[92vh] md:h-auto md:max-h-[90vh] bg-white rounded-t-3xl md:rounded-3xl shadow-xl flex flex-col overflow-hidden"
+                >
+                  <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[#E8E4DA]">
+                    <h3 id="treatment-panel-title" className="font-serif text-lg font-bold text-[#1F2937]">
+                      {editingTreatment ? 'Edit Treatment' : 'Add New Treatment'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setTreatPanelOpen(false)}
+                      className="p-2 text-[#6B7280] hover:text-[#1F2937]"
+                      aria-label="Close"
+                    >
+                      <XCircle className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                    <form id="treatment-form" onSubmit={handleSaveTreatment} noValidate className="space-y-3" data-testid="treatment-form">
                 <AccordionItem
                   id="treat-basics"
                   title="Basics"
@@ -1935,19 +2033,60 @@ export const AdminDashboard = () => {
                     <div className="space-y-1.5">
                       <label className={ADMIN_LABEL}>Category</label>
                       <select
-                        value={newTreatment.category}
-                        onChange={(e) => setNewTreatment({ ...newTreatment, category: e.target.value })}
+                        value={newCatMode ? '__new__' : newTreatment.category}
+                        onChange={(e) => {
+                          if (e.target.value === '__new__') {
+                            setNewCatMode(true);
+                            setNewCatName('');
+                            setNewTreatment({ ...newTreatment, category: '' });
+                          } else {
+                            setNewCatMode(false);
+                            setNewTreatment({ ...newTreatment, category: e.target.value });
+                          }
+                        }}
                         onBlur={() => setCatTouched(true)}
-                        aria-invalid={(treatSubmitted || catTouched) && treatErrors.category ? 'true' : 'false'}
-                        className={selectClass((treatSubmitted || catTouched) && !!treatErrors.category, 'w-full')}
+                        aria-invalid={!newCatMode && (treatSubmitted || catTouched) && treatErrors.category ? 'true' : 'false'}
+                        className={selectClass(!newCatMode && (treatSubmitted || catTouched) && !!treatErrors.category, 'w-full')}
                       >
                         <option value="" disabled>Select category...</option>
-                        {TREATMENT_CATEGORIES.map((cat) => (
+                        {categoryOptions.map((cat) => (
                           <option key={cat} value={cat}>{cat}</option>
                         ))}
+                        <option value="__new__">+ Add new category…</option>
                       </select>
-                      {(treatSubmitted || catTouched) && (
+                      {!newCatMode && (treatSubmitted || catTouched) && (
                         <FieldError id="treat-category-error" message={treatErrors.category} />
+                      )}
+                      {newCatMode && (
+                        <div className="space-y-1">
+                          <input
+                            type="text"
+                            maxLength={40}
+                            data-testid="new-category-input"
+                            placeholder="New category name, e.g. Dental Implants"
+                            value={newCatName}
+                            onChange={(e) => {
+                              const typed = e.target.value;
+                              setNewCatName(typed);
+                              const match = categoryOptions.find((c) => normalizeCategory(c) === normalizeCategory(typed));
+                              setNewTreatment({ ...newTreatment, category: match || typed.replace(/\s+/g, ' ').trim() });
+                            }}
+                            onBlur={() => setCatTouched(true)}
+                            aria-invalid={(treatSubmitted || catTouched) && treatErrors.category ? 'true' : 'false'}
+                            className={`w-full bg-white border ${(treatSubmitted || catTouched) && treatErrors.category ? 'border-red-400' : 'border-[#D5CFBF]'} px-3 py-2.5 sm:py-2 rounded-lg text-xs outline-none`}
+                          />
+                          {newCatName.trim() && categoryOptions.find((c) => normalizeCategory(c) === normalizeCategory(newCatName)) && (
+                            <p className="text-xs text-[#4A6B5D]">
+                              This matches an existing category, so “{categoryOptions.find((c) => normalizeCategory(c) === normalizeCategory(newCatName))}” will be used.
+                            </p>
+                          )}
+                          {(treatSubmitted || catTouched) && (
+                            <FieldError
+                              id="treat-newcat-error"
+                              message={newCatName.trim() ? treatErrors.category : 'Please type the new category name.'}
+                            />
+                          )}
+                        </div>
                       )}
                     </div>
                     <div className="space-y-1.5">
@@ -2134,9 +2273,9 @@ export const AdminDashboard = () => {
                     {newTreatment.faqs.length >= 8 ? 'Maximum 8 FAQs' : '+ Add FAQ'}
                   </button>
                 </AccordionItem>
-
-                <div className="flex justify-end gap-2 pt-1">
-                  {editingTreatment && (
+                                  </form>
+                  </div>
+                  <div className="flex justify-end gap-2 px-4 sm:px-6 py-3 border-t border-[#E8E4DA] bg-white">
                     <button
                       type="button"
                       onClick={handleCancelEditTreatment}
@@ -2144,48 +2283,82 @@ export const AdminDashboard = () => {
                     >
                       Cancel
                     </button>
-                  )}
+                    <button
+                      type="submit"
+                      form="treatment-form"
+                      disabled={savingTreatment}
+                      className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                      {editingTreatment ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                      <span>{savingTreatment ? 'Saving...' : editingTreatment ? 'Update Treatment' : 'Add Treatment'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+                        <div className="space-y-2" data-testid="treatments-list">
+              {visibleTreatments.length === 0 && (
+                <div className="p-6 text-center text-sm text-[#6B7280] bg-white border border-[#E8E4DA] rounded-xl">
+                  No treatments match your search.{' '}
                   <button
-                    type="submit"
-                    disabled={savingTreatment}
-                    className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-60"
+                    type="button"
+                    onClick={() => { setTreatSearch(''); setTreatCat('All'); }}
+                    className="font-bold text-[#4A6B5D] underline"
                   >
-                    {editingTreatment ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                    <span>{savingTreatment ? 'Saving...' : editingTreatment ? 'Update Treatment' : 'Add Treatment'}</span>
+                    Clear filters
                   </button>
                 </div>
-              </form>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {treatmentsList.map((t) => (
-                <div key={t.id} className="p-4 rounded-2xl bg-white border border-[#E8E4DA] space-y-3 shadow-sm flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#FAF8F4]">
-                      <img src={t.image_url} alt={t.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-bold text-[#4A6B5D] bg-[#E8EFEA] px-2 py-0.5 rounded">
-                        {t.category}
+              )}
+              {visibleTreatments.map((t) => (
+                <div key={t.id} className="flex items-center gap-2 p-2.5 sm:p-3 rounded-xl bg-white border border-[#E8E4DA] shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => handleEditTreatmentClick(t)}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                    title="Edit treatment"
+                  >
+                    <img
+                      src={t.image_url}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg object-cover bg-[#FAF8F4] flex-shrink-0"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-serif font-bold text-sm sm:text-base text-[#1F2937] truncate">{t.name}</span>
+                      <span className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] font-bold text-[#4A6B5D] bg-[#E8EFEA] px-2 py-0.5 rounded truncate max-w-[65%]">
+                          {t.category}
+                        </span>
+                        <span className="text-[11px] text-[#9CA3AF] whitespace-nowrap">{t.duration || '30 mins'}</span>
                       </span>
-                      <h4 className="font-serif font-bold text-base text-[#1F2937] mt-1">{t.name}</h4>
-                      <p className="text-xs text-[#6B7280] line-clamp-2 mt-0.5">{t.short_description}</p>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-[#E8E4DA] flex items-center justify-between text-xs">
-                    <span className="text-[#9CA3AF] text-[11px]">{t.duration || '30 mins'}</span>
-                    <div className="flex items-center gap-3">
-                      <Link to={`/treatments/${t.slug}`} target="_blank" className="text-[#4A6B5D] font-bold hover:underline">
-                        View →
-                      </Link>
-                      <button onClick={() => handleEditTreatmentClick(t)} className="text-[#9CA3AF] hover:text-[#4A6B5D]" title="Edit treatment">
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => handleDeleteTreatment(t.id)} className="text-[#9CA3AF] hover:text-[#EF4444]" title="Delete treatment">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    </span>
+                  </button>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Link
+                      to={`/treatments/${t.slug}`}
+                      target="_blank"
+                      className="hidden sm:inline text-xs font-bold text-[#4A6B5D] hover:underline px-2"
+                    >
+                      View →
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleEditTreatmentClick(t)}
+                      className="p-2 text-[#9CA3AF] hover:text-[#4A6B5D]"
+                      title="Edit treatment"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTreatment(t.id)}
+                      className="p-2 text-[#9CA3AF] hover:text-[#EF4444]"
+                      title="Delete treatment"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               ))}

@@ -2,21 +2,14 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useClinic } from '../context/ClinicContext';
 import { Search, ArrowRight, Sparkles, Clock, Check } from 'lucide-react';
+import { categoriesFrom } from '../lib/categories';
 
 export const Treatments = () => {
   const { treatments, clinicInfo } = useClinic();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  const categories = [
-    'All',
-    'Preventive & Diagnostic',
-    'Restorative & General Dentistry',
-    'Cosmetic & Smile Enhancement',
-    'Orthodontics & Aligners',
-    'Paediatric (Kids) Dentistry',
-    'Advanced & Surgical Care'
-  ];
+  const categories = ['All', ...categoriesFrom(treatments)];
 
   const filtered = treatments.filter((t) => {
     const matchesCat = selectedCategory === 'All' || t.category === selectedCategory;

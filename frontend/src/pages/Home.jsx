@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useClinic } from "../context/ClinicContext";
+import { categoriesFrom } from '../lib/categories';
 import axios from "axios";
 import {
   Star,
@@ -50,13 +51,7 @@ export const Home = () => {
   const featuredTreatments = treatments
     .filter((t) => t.is_featured)
     .slice(0, 8);
-  const categories = [
-    "All",
-    "Preventive & Diagnostic",
-    "Restorative & General Dentistry",
-    "Cosmetic & Smile Enhancement",
-    "Orthodontics & Aligners",
-  ];
+  const categories = ['All', ...categoriesFrom(treatments)];
 
   const filteredTreatments =
     activeCategory === "All"

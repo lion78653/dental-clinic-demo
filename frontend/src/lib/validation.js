@@ -243,7 +243,8 @@ export const validateTreatmentForm = (t, { editing, file, slugTaken }) => {
   } else if (slugTaken) e.slug = 'This web address is already used by another treatment. Please choose a different one.';
   else e.slug = '';
 
-  e.category = t.category ? '' : 'Please choose a category.';
+  const cat = String(t.category || '').replace(/\s+/g, ' ').trim();
+  e.category = cat ? clinicText('Category', cat, 3, 40) : 'Please choose a category.';
   e.duration = String(t.duration || '').length > 40 ? 'Duration text is too long (maximum 40 characters).' : '';
 
   if (file) {

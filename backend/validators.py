@@ -365,10 +365,7 @@ def validate_treatment_data(data: dict) -> dict:
         raise ValueError("Web address must be 3 to 50 characters: lowercase letters, numbers and single hyphens, with no hyphen at either end.")
     out["slug"] = slug
 
-    category = str(data.get("category") or "").strip()
-    if category not in TREATMENT_CATEGORIES:
-        raise ValueError("Please choose a category from the list.")
-    out["category"] = category
+    out["category"] = clean_text("Category", data.get("category"), 3, 40)
 
     out["short_description"] = clean_text("Short description", data.get("short_description"), 10, 160)
     out["full_description"] = clean_text("Full description", data.get("full_description"), 20, 500, multiline=True)
