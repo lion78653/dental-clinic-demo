@@ -111,13 +111,13 @@ export const BookAppointment = () => {
     prevStep.current = step;
   }, [step]);
 
-  const handleNextToDetails = () => {
+    const handleNextToDetails = () => {
     if (!treatment) {
-      alert('Please select a treatment or reason for visit.');
+      setSlotError('Please select a treatment or reason for visit.');
       return;
     }
     if (!selectedDate || !selectedTime) {
-      alert('Please select a valid date and available time slot.');
+      setSlotError('Please select a valid date and an available time slot.');
       return;
     }
     setStep(3);
