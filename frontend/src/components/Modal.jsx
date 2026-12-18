@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle } from 'lucide-react';
 
 // Locks the page behind a dialog without making it jump sideways
-const useScrollLock = (locked) => {
+export const useScrollLock = (locked) => {
   useEffect(() => {
     if (!locked) return undefined;
     const html = document.documentElement;

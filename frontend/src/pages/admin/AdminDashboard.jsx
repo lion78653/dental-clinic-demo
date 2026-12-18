@@ -14,7 +14,8 @@ import {
 import { AccordionItem } from "../../components/Accordion";
 import { ValidatedInput } from "../../components/ValidatedInput";
 import { validateTreatmentForm } from "../../lib/validation";
-import { Modal, ConfirmDialog } from "../../components/Modal";
+import { Modal, ConfirmDialog, useScrollLock } from '../../components/Modal';
+import { createPortal } from 'react-dom';
 import {
   CATEGORY_ORDER,
   categoriesFrom,
@@ -106,6 +107,7 @@ export const AdminDashboard = () => {
   // Active Tab: overview, appointments, schedule, content, treatments, gallery, testimonials, enquiries
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileTabMenuOpen, setMobileTabMenuOpen] = useState(false);
+    useScrollLock(mobileTabMenuOpen);
 
   // Overview Stats
   const [stats, setStats] = useState(null);
@@ -1332,7 +1334,7 @@ export const AdminDashboard = () => {
                 <Menu className="w-4 h-4 text-[#4B5563]" />
               </button>
 
-              {mobileTabMenuOpen && (
+              {mobileTabMenuOpen && createPortal(
                 <>
                   {/* Backdrop overlay */}
                   <div
@@ -1386,7 +1388,8 @@ export const AdminDashboard = () => {
                       })}
                     </div>
                   </div>
-                </>
+                </>,
+                document.body
               )}
             </>
           );
@@ -1791,9 +1794,13 @@ export const AdminDashboard = () => {
 
             {/* Reschedule Modal */}
             {selectedAppointment && (
-              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-[#E8E4DA] shadow-2xl space-y-4">
-                  <h3 className="font-serif text-xl font-bold text-[#1F2937]">
+              <Modal
+                open
+                onClose={() => setSelectedAppointment(null)}
+                labelledBy="reschedule-title"
+                panelClassName="w-full md:max-w-md max-h-[92dvh] overflow-y-auto bg-white rounded-t-3xl md:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-4"
+              >
+                  <h3 id="reschedule-title" className="font-serif text-xl font-bold text-[#1F2937]">
                     Reschedule Appointment ({selectedAppointment.reference_id})
                   </h3>
                   <p className="text-xs text-[#6B7280]">
@@ -1880,8 +1887,7 @@ export const AdminDashboard = () => {
                       Save Reschedule
                     </button>
                   </div>
-                </div>
-              </div>
+              </Modal>
             )}
           </div>
         )}
