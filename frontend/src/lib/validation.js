@@ -292,3 +292,27 @@ export const validateTreatmentForm = (t, { editing, file, slugTaken }) => {
   e.hasErrors = !!e.firstSection;
   return e;
 };
+
+// ---------- Gallery rules (same wording as backend/validators.py) ----------
+export const GALLERY_CATEGORIES = ['Clinic Interior', 'Treatment Suites', 'Consultation', 'Technology'];
+
+export const validateGalleryForm = (g, { editing, file }) => {
+  const e = {};
+  e.title = clinicText('Photo title', g.title, 3, 60);
+  e.category = GALLERY_CATEGORIES.includes(g.category) ? '' : 'Please choose a category.';
+  e.description = clinicText('Description', g.description, 0, 160);
+
+  const ord = String(g.order ?? '').trim();
+  e.order = /^\d{1,3}$/.test(ord) ? '' : 'Order must be a whole number from 0 to 999.';
+
+  if (file) {
+    if (!PHOTO_TYPES.includes(file.type)) e.photo = 'Photo must be a JPG, PNG, WEBP or GIF image.';
+    else if (file.size > 5 * 1024 * 1024) e.photo = 'Photo is too large (maximum 5 MB).';
+    else e.photo = '';
+  } else {
+    e.photo = editing ? '' : 'Please choose a photo to upload.';
+  }
+
+  e.hasErrors = !!(e.title || e.category || e.description || e.order || e.photo);
+  return e;
+};

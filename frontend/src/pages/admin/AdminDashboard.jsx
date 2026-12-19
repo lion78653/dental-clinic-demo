@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
 import { useClinic } from "../../context/ClinicContext";
+import { validateGalleryForm, GALLERY_CATEGORIES } from '../../lib/validation';
 import {
   validateScheduleForm,
   scheduleHasErrors,
@@ -209,12 +210,7 @@ export const AdminDashboard = () => {
 
   // Gallery
   const [galleryList, setGalleryList] = useState([]);
-  const [newGalleryItem, setNewGalleryItem] = useState({
-    title: "",
-    category: "Clinic Interior",
-    image_url: "",
-    description: "",
-  });
+    const [newGalleryItem, setNewGalleryItem] = useState({ title: '', category: 'Clinic Interior', image_url: '', description: '', order: '' });
 
   // Testimonials
   const [testimonialsList, setTestimonialsList] = useState([]);
@@ -926,11 +922,39 @@ export const AdminDashboard = () => {
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [editingGalleryId, setEditingGalleryId] = useState(null);
   const galleryFormRef = useRef(null);
+  const [galleryPanelOpen, setGalleryPanelOpen] = useState(false);
+  const [gallerySubmitted, setGallerySubmitted] = useState(false);
+  const [galleryAttempt, setGalleryAttempt] = useState(0);
+  const [galleryPhotoTouched, setGalleryPhotoTouched] = useState(false);
 
+    const galleryErrors = validateGalleryForm(newGalleryItem, { editing: !!editingGalleryId, file: galleryFile });
+
+  // After a blocked Save, scroll to the first field with a red line
+  useEffect(() => {
+    if (galleryAttempt === 0) return;
+    const el = document.querySelector('[data-testid="gallery-form"] [aria-invalid="true"]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
+    }
+  }, [galleryAttempt]);
+
+  const nextGalleryOrder = () => Math.max(0, ...galleryList.map((g) => Number(g.order) || 0)) + 1;
+
+  const openAddGallery = () => {
+    setEditingGalleryId(null);
+    setNewGalleryItem({ title: '', category: 'Clinic Interior', image_url: '', description: '', order: String(nextGalleryOrder()) });
+    setGalleryFile(null);
+    setGallerySubmitted(false);
+    setGalleryPhotoTouched(false);
+    setGalleryPanelOpen(true);
+  };
+  
   const handleAddGallery = async (e) => {
     e.preventDefault();
-    if (!editingGalleryId && !galleryFile) {
-      showError("Please choose a photo to upload");
+        if (galleryErrors.hasErrors) {
+      setGallerySubmitted(true);
+      setGalleryAttempt((a) => a + 1);
       return;
     }
     setUploadingGallery(true);
@@ -946,28 +970,21 @@ export const AdminDashboard = () => {
         imageUrl = uploadRes.data.url;
       }
 
+      const galleryPayload = { ...newGalleryItem, image_url: imageUrl, order: parseInt(newGalleryItem.order, 10) };
       if (editingGalleryId) {
-        await axios.put(`${API}/admin/gallery/${editingGalleryId}`, {
-          ...newGalleryItem,
-          image_url: imageUrl,
-        });
-        showSuccess("Photo updated");
+        await axios.put(`${API}/admin/gallery/${editingGalleryId}`, galleryPayload);
+        showSuccess('Photo updated');
       } else {
-        await axios.post(`${API}/admin/gallery`, {
-          ...newGalleryItem,
-          image_url: imageUrl,
-        });
-        showSuccess("Photo added to gallery");
+        await axios.post(`${API}/admin/gallery`, galleryPayload);
+        showSuccess('Photo added to gallery');
       }
 
-      setNewGalleryItem({
-        title: "",
-        category: "Clinic Interior",
-        image_url: "",
-        description: "",
-      });
+      setNewGalleryItem({ title: '', category: 'Clinic Interior', image_url: '', description: '', order: '' });
       setGalleryFile(null);
       setEditingGalleryId(null);
+      setGalleryPanelOpen(false);
+      setGallerySubmitted(false);
+      setGalleryPhotoTouched(false);
       loadDashboardData();
     } catch (err) {
       showError(err.response?.data?.detail || "Failed to save gallery photo");
@@ -3175,92 +3192,125 @@ export const AdminDashboard = () => {
         {/* TAB 6: GALLERY PHOTOS */}
         {activeTab === "gallery" && (
           <div className="space-y-6" data-testid="admin-gallery-tab">
-            <div
-              ref={galleryFormRef}
-              className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-[#E8E4DA] shadow-sm space-y-4"
-            >
-              <h3 className="font-serif text-lg font-bold text-[#1F2937]">
-                {editingGalleryId
-                  ? "Edit Gallery Photo"
-                  : "Add New Photo to Gallery"}
-              </h3>
-              <form
-                onSubmit={handleAddGallery}
-                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                        <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-[#1F2937]">Gallery Manager ({galleryList.length})</h2>
+                <p className="text-xs text-[#6B7280]">Tap the pencil on a photo to edit it.</p>
+              </div>
+              <button
+                type="button"
+                onClick={openAddGallery}
+                data-testid="add-gallery-btn"
+                className="flex-shrink-0 bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5"
               >
-                <input
-                  type="text"
-                  required
-                  placeholder="Photo Title (e.g. Sterilization Suite)"
-                  value={newGalleryItem.title}
-                  onChange={(e) =>
-                    setNewGalleryItem({
-                      ...newGalleryItem,
-                      title: e.target.value,
-                    })
-                  }
-                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                />
-                <select
-                  value={newGalleryItem.category}
-                  onChange={(e) =>
-                    setNewGalleryItem({
-                      ...newGalleryItem,
-                      category: e.target.value,
-                    })
-                  }
-                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none"
-                >
-                  <option value="Clinic Interior">Clinic Interior</option>
-                  <option value="Treatment Suites">Treatment Suites</option>
-                  <option value="Consultation">Consultation</option>
-                  <option value="Technology">Technology</option>
-                </select>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  required={!editingGalleryId}
-                  onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
-                  className="bg-[#FAF8F4] border border-[#D5CFBF] p-2.5 rounded-xl text-xs outline-none file:mr-3 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:bg-[#4A6B5D] file:text-white"
-                />
-                {editingGalleryId && (
-                  <p className="sm:col-span-3 text-[10px] text-[#6B7280]">
-                    Leave the file picker empty to keep the current photo, or
-                    choose a new file to replace it.
-                  </p>
-                )}
-                <div className="sm:col-span-3 flex justify-end gap-2">
-                  {editingGalleryId && (
-                    <button
-                      type="button"
-                      onClick={handleCancelEditGallery}
-                      className="bg-white border border-[#D5CFBF] hover:bg-[#FAF8F4] text-[#4B5563] px-5 py-2.5 rounded-xl text-xs font-bold"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={uploadingGallery}
-                    data-testid="add-gallery-photo-btn"
-                    className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-60"
-                  >
-                    {editingGalleryId ? (
-                      <Save className="w-4 h-4" />
-                    ) : (
-                      <Plus className="w-4 h-4" />
-                    )}
-                    <span>
-                      {uploadingGallery
-                        ? "Uploading..."
-                        : editingGalleryId
-                          ? "Update Photo"
-                          : "Add Photo"}
-                    </span>
-                  </button>
-                </div>
-              </form>
+                <Plus className="w-4 h-4" />
+                <span>Add Photo</span>
+              </button>
             </div>
+
+            <Modal
+              open={galleryPanelOpen}
+              onClose={() => setGalleryPanelOpen(false)}
+              labelledBy="gallery-panel-title"
+              panelRef={galleryFormRef}
+            >
+              <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[#E8E4DA]">
+                <h3 id="gallery-panel-title" className="font-serif text-lg font-bold text-[#1F2937]">
+                  {editingGalleryId ? 'Edit Photo' : 'Add New Photo'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setGalleryPanelOpen(false)}
+                  className="p-2 text-[#6B7280] hover:text-[#1F2937]"
+                  aria-label="Close"
+                >
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <form id="gallery-form" onSubmit={handleAddGallery} noValidate className="space-y-3" data-testid="gallery-form">
+                  <ValidatedInput
+                    id="gallery-title" testId="gallery-title-input" small labelClassName={ADMIN_LABEL}
+                    label="Photo Title" maxLength={60} placeholder="e.g. Reception Lounge"
+                    value={newGalleryItem.title}
+                    onChange={(v) => setNewGalleryItem({ ...newGalleryItem, title: v })}
+                    validate={() => galleryErrors.title} forceShow={gallerySubmitted}
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className={ADMIN_LABEL}>Category</label>
+                      <select
+                        value={newGalleryItem.category}
+                        onChange={(e) => setNewGalleryItem({ ...newGalleryItem, category: e.target.value })}
+                        className={selectClass(false, 'w-full')}
+                      >
+                        {GALLERY_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <ValidatedInput
+                      id="gallery-order" testId="gallery-order-input" small labelClassName={ADMIN_LABEL}
+                      label="Order (lower shows first)" inputMode="numeric" maxLength={3} placeholder="e.g. 7"
+                      value={newGalleryItem.order}
+                      onChange={(v) => setNewGalleryItem({ ...newGalleryItem, order: v.replace(/\D/g, '').slice(0, 3) })}
+                      validate={() => galleryErrors.order} forceShow={gallerySubmitted}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className={ADMIN_LABEL}>Photo{editingGalleryId ? '' : ' *'}</label>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      data-testid="gallery-photo-input"
+                      onChange={(e) => {
+                        setGalleryFile(e.target.files?.[0] || null);
+                        setGalleryPhotoTouched(true);
+                      }}
+                      aria-invalid={(gallerySubmitted || galleryPhotoTouched) && galleryErrors.photo ? 'true' : 'false'}
+                      className={`w-full bg-white border ${(gallerySubmitted || galleryPhotoTouched) && galleryErrors.photo ? 'border-red-400' : 'border-[#D5CFBF]'} p-2 rounded-lg text-xs outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#E8EFEA] file:text-[#2F4A3F]`}
+                    />
+                    {editingGalleryId && (
+                      <p className="text-[10px] text-[#6B7280]">
+                        Leave the file picker empty to keep the current photo, or choose a new file to replace it.
+                      </p>
+                    )}
+                    {(gallerySubmitted || galleryPhotoTouched) && (
+                      <FieldError id="gallery-photo-error" message={galleryErrors.photo} />
+                    )}
+                  </div>
+
+                  <ValidatedInput
+                    id="gallery-description" testId="gallery-description-input" small labelClassName={ADMIN_LABEL}
+                    as="textarea" rows={2} counter maxLength={160}
+                    label="Description (optional)"
+                    value={newGalleryItem.description}
+                    onChange={(v) => setNewGalleryItem({ ...newGalleryItem, description: v })}
+                    validate={() => galleryErrors.description} forceShow={gallerySubmitted}
+                  />
+                </form>
+              </div>
+              <div className="flex justify-end gap-2 px-4 sm:px-6 py-3 border-t border-[#E8E4DA] bg-white">
+                <button
+                  type="button"
+                  onClick={handleCancelEditGallery}
+                  className="bg-white border border-[#D5CFBF] hover:bg-[#FAF8F4] text-[#4B5563] px-5 py-2.5 rounded-xl text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  form="gallery-form"
+                  disabled={uploadingGallery}
+                  className="bg-[#4A6B5D] hover:bg-[#3B574B] text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {editingGalleryId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{uploadingGallery ? 'Saving...' : editingGalleryId ? 'Update Photo' : 'Add Photo'}</span>
+                </button>
+              </div>
+            </Modal>
 
             {/* Current Photos */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

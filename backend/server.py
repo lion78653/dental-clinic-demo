@@ -33,7 +33,8 @@ from validators import (
     validate_rating_value,
     validate_review_count_value,
     validate_treatment_data,
-    TREATMENT_CATEGORIES
+    TREATMENT_CATEGORIES,
+    validate_gallery_data
 )
 import uuid
 import secrets
@@ -964,16 +965,22 @@ async def upload_image(request: Request, file: UploadFile = File(...), user: dic
     full_url = str(request.base_url).rstrip("/") + f"/uploads/{filename}"
     return {"url": full_url}
 
+def checked_gallery(payload: GalleryItemModel) -> dict:
+    try:
+        return validate_gallery_data(payload.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 @api_router.post("/admin/gallery")
 async def add_gallery_item(payload: GalleryItemModel, user: dict = Depends(get_current_user)):
-    data = payload.model_dump()
+    data = checked_gallery(payload)
     await db.gallery.insert_one(data)
     data.pop("_id", None)
     return {"success": True, "item": data}
 
 @api_router.put("/admin/gallery/{item_id}")
 async def update_gallery_item(item_id: str, payload: GalleryItemModel, user: dict = Depends(get_current_user)):
-    data = payload.model_dump()
+    data = checked_gallery(payload)
     data["id"] = item_id
     await db.gallery.update_one({"id": item_id}, {"$set": data}, upsert=True)
     return {"success": True, "item": data}

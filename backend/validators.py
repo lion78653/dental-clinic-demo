@@ -406,3 +406,33 @@ def validate_treatment_data(data: dict) -> dict:
         raise ValueError("You can add up to 8 FAQs.")
     out["faqs"] = faqs
     return out
+
+    # ---------------- Gallery rules ----------------
+GALLERY_CATEGORIES = ["Clinic Interior", "Treatment Suites", "Consultation", "Technology"]
+
+
+def validate_gallery_data(data: dict) -> dict:
+    out = dict(data)
+    out["title"] = clean_text("Photo title", data.get("title"), 3, 60)
+
+    category = str(data.get("category") or "").strip()
+    if category not in GALLERY_CATEGORIES:
+        raise ValueError("Please choose a category from the list.")
+    out["category"] = category
+
+    out["description"] = clean_text("Description", data.get("description"), 0, 160)
+
+    image = str(data.get("image_url") or "").strip()
+    if not image:
+        raise ValueError("A photo is required.")
+    if len(image) > 500:
+        raise ValueError("Photo link is too long (maximum 500 characters).")
+    p = urlparse(image)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        raise ValueError("Photo link must be a valid web address.")
+    out["image_url"] = image
+
+    order = data.get("order")
+    if isinstance(order, bool) or not isinstance(order, int) or not (0 <= order <= 999):
+        raise ValueError("Order must be a whole number from 0 to 999.")
+    return out
